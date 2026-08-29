@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Accueil — VIGNERON{% endblock %}
+{% block content %}
+  <p class="eyebrow">SESSION UTILISATEUR</p>
+  <h1>Connexion réussie</h1>
+  <p class="intro">La prise de poste et la vérification de stock seront ajoutées à l’étape suivante.</p>
+  <a class="secondary-link" href="{{ url_for('auth.deconnexion') }}">Se déconnecter</a>
+{% endblock %}

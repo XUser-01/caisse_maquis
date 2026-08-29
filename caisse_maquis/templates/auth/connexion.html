@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Connexion — VIGNERON{% endblock %}
+{% block content %}
+  <p class="eyebrow">ACCÈS CAISSE</p>
+  <h1>Bienvenue</h1>
+  <p class="intro">Connectez-vous pour prendre votre poste.</p>
+  <form method="post" class="form-stack">
+    <label for="nom">Nom</label>
+    <input id="nom" name="nom" maxlength="100" required autofocus autocomplete="username">
+    <label for="mot_de_passe">Mot de passe</label>
+    <input id="mot_de_passe" name="mot_de_passe" type="password" required autocomplete="current-password">
+    <button type="submit">Se connecter</button>
+  </form>
+{% endblock %}

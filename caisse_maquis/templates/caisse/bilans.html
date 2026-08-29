@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Bilans — VIGNERON{% endblock %}
+{% block page_class %}page-app{% endblock %}
+{% block layout %}
+  <header class="app-header"><a class="auth-brand brand-link" href="{{ url_for('caisse.index') }}"><span><span class="brand-title">VIGNERON</span><span class="brand-subtitle">Bilans</span></span></a><a class="button button-ghost" href="{{ url_for('caisse.index') }}">Retour à la caisse</a></header>
+  <div class="app-content"><div class="page-heading"><p class="eyebrow">HISTORIQUE</p><h1>Bilans des sessions</h1><p class="intro">Les 30 dernières sessions clôturées, avec les écarts cash et Mobile Money.</p></div>
+    <section class="panel table-panel"><div class="report-table"><div class="report-head"><span>Session</span><span>Cash réel / théorique</span><span>Écart cash</span><span>OM réel / théorique</span><span>Écart OM</span></div>{% for session_terminee, cash_theorique, om_theorique, ecart_cash, ecart_om in lignes %}<div class="report-row"><span><strong>{{ session_terminee.type_session }}</strong><small>{{ session_terminee.fin.strftime('%d/%m/%Y %H:%M') }}</small></span><span>{{ session_terminee.montant_final_cash|fcfa }} <small>/ {{ cash_theorique|fcfa }}</small></span><span class="{{ 'gap-ok' if ecart_cash == 0 else 'gap-bad' }}">{{ '+' if ecart_cash > 0 else '' }}{{ ecart_cash|fcfa }}</span><span>{{ session_terminee.montant_final_om|fcfa }} <small>/ {{ om_theorique|fcfa }}</small></span><span class="{{ 'gap-ok' if ecart_om == 0 else 'gap-bad' }}">{{ '+' if ecart_om > 0 else '' }}{{ ecart_om|fcfa }}</span></div>{% else %}<p class="empty">Aucune session clôturée pour le moment.</p>{% endfor %}</div></section>
+  </div>
+{% endblock %}

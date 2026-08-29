@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}VIGNERON — Caisse{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  </head>
+  <body>
+    <main class="{% block page_class %}page-auth{% endblock %}">
+      {% block layout %}
+      <section class="auth-brand" aria-label="VIGNERON">
+        <div>
+          <p class="brand-title">VIGNERON</p>
+          <p class="brand-subtitle">Gestion simple et fiable de votre caisse</p>
+        </div>
+      </section>
+      <section class="auth-card">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <div class="messages">
+              {% for categorie, message in messages %}
+                <p class="message message-{{ categorie }}">{{ message }}</p>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
+        {% block content %}{% endblock %}
+      </section>
+      {% endblock %}
+    </main>
+  </body>
+</html>

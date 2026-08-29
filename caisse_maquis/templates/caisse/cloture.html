@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Clôture de session — VIGNERON{% endblock %}
+{% block page_class %}page-app{% endblock %}
+{% block layout %}
+  <header class="app-header"><a class="auth-brand brand-link" href="{{ url_for('caisse.index') }}"><span><span class="brand-title">VIGNERON</span><span class="brand-subtitle">Clôture de session</span></span></a><a class="button button-ghost" href="{{ url_for('auth.deconnexion') }}">Se déconnecter</a></header>
+  <div class="app-content narrow-content">
+    <div class="page-heading"><p class="eyebrow">SESSION {{ session_caisse.type_session }}</p><h1>Clôturer la caisse</h1><p class="intro">Comptez l’argent réellement disponible. Les écarts sont enregistrés, sans bloquer la clôture.</p></div>
+    {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<div class="messages">{% for categorie, message in messages %}<p class="message message-{{ categorie }}">{{ message }}</p>{% endfor %}</div>{% endif %}{% endwith %}
+    <form method="post" class="closing-form">
+      <section class="panel"><div class="panel-heading"><div><h2>Comptage final</h2><p>Le montant théorique sert de repère ; saisissez toujours votre comptage réel.</p></div></div><div class="closing-money"><label><span>Cash réel compté</span><small>Théorique : {{ cash_theorique|fcfa }}</small><input name="montant_final_cash" type="number" min="0" step="1" value="{{ cash_theorique }}" required></label><label><span>Mobile Money réel compté</span><small>Théorique : {{ om_theorique|fcfa }}</small><input name="montant_final_om" type="number" min="0" step="1" value="{{ om_theorique }}" required></label></div></section>
+      <section class="panel closing-stock"><div class="panel-heading"><div><h2>Vérification du stock restant</h2><p>Quantités actuellement disponibles après les ventes encaissées.</p></div></div><div class="stock-theory-list">{% for produit in stock_produits %}<div><strong>{{ produit.nom }}</strong><span>{{ produit.prix_actuel|fcfa }} l’unité</span><b>{{ produit.quantite_en_stock }}</b></div>{% else %}<p class="empty">Aucun produit configuré.</p>{% endfor %}</div></section>
+      {% if en_attente %}<section class="panel pending-panel"><div class="panel-heading"><div><h2>{{ en_attente|length }} ticket{{ 's' if en_attente|length > 1 }} en attente</h2><p>Ils ne seront pas encaissés par cette clôture.</p></div></div><div class="pending-list">{% for commande, total in en_attente %}<span>Ticket n° {{ commande.numero_ticket }} <strong>{{ total|fcfa }}</strong></span>{% endfor %}</div><label class="confirmation"><input type="checkbox" name="confirmer_tickets_attente"> Je confirme avoir vérifié ces tickets en attente et souhaite clôturer malgré tout.</label></section>{% endif %}
+      <div class="closing-actions"><a class="button button-ghost" href="{{ url_for('caisse.index') }}">Retour à la caisse</a><button type="submit">Clôturer la session</button></div>
+    </form>
+  </div>
+{% endblock %}

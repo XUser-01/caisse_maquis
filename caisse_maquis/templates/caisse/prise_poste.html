@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Prise de poste — VIGNERON{% endblock %}
+{% block page_class %}page-app{% endblock %}
+{% block layout %}
+  <header class="app-header">
+    <div class="auth-brand"><span><span class="brand-title">VIGNERON</span><span class="brand-subtitle">Prise de poste</span></span></div>
+    <div class="header-actions"><a class="button button-header" href="{{ url_for('caisse.reapprovisionnement') }}">Stock</a><a class="button button-header" href="{{ url_for('caisse.bilans') }}">Bilans</a><a class="button button-ghost" href="{{ url_for('auth.deconnexion') }}">Se déconnecter</a></div>
+  </header>
+  <div class="app-content">
+    <div class="page-heading"><p class="eyebrow">OUVERTURE DE CAISSE</p><h1>Prise de poste</h1><p class="intro">Comptez ce que vous trouvez : les écarts sont conservés, sans empêcher l’ouverture.</p></div>
+    {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<div class="messages">{% for categorie, message in messages %}<p class="message message-{{ categorie }}">{{ message }}</p>{% endfor %}</div>{% endif %}{% endwith %}
+    {% if blocage %}
+      <section class="panel notice-panel"><h2>Ouverture indisponible</h2><p>{{ blocage }}</p></section>
+    {% else %}
+      <form method="post" action="{{ url_for('caisse.verifier_stock') }}" class="handover-grid">
+        <section class="panel">
+          <div class="panel-heading"><div><p class="eyebrow">SESSION DÉTERMINÉE AUTOMATIQUEMENT</p><h2>Session {{ type_session }}</h2><p>{% if precedente %}Comparez le bilan déclaré avec votre comptage physique.{% else %}Premier démarrage : saisissez le stock physique de départ.{% endif %}</p></div><span class="session-pill">{{ type_session }}</span></div>
+          <div class="money-grid">
+            <div class="money-card"><span>Fond cash de la session</span><strong>{{ fond_de_caisse|fcfa }}</strong><small>Montant fixe remis pour chaque session.</small></div>
+            <div class="money-card"><label for="cash">Cash compté</label><input id="cash" name="montant_cash_verifie" type="number" min="0" step="1" value="{{ precedente.montant_final_cash if precedente else fond_de_caisse }}" required>{% if precedente %}<small>Déclaré : {{ precedente.montant_final_cash|fcfa }}</small>{% endif %}</div>
+            <div class="money-card"><label for="om">Mobile Money compté</label><input id="om" name="montant_om_verifie" type="number" min="0" step="1" value="{{ precedente.montant_final_om if precedente else 0 }}" required>{% if precedente %}<small>Déclaré : {{ precedente.montant_final_om|fcfa }}{% if precedente.type_session == 'NUIT' %} — remis au patron, départ OM à 0 F{% else %} — reporté dans cette session{% endif %}</small>{% else %}<small>Départ OM : 0 F</small>{% endif %}</div>
+          </div>
+          {% if precedente %}<p class="hint">Le cash compté est contrôlé pour la traçabilité. Le fond initial de cette nouvelle session reste toujours {{ fond_de_caisse|fcfa }}.</p>{% endif %}
+        </section>
+        <section class="panel">
+          <div class="panel-heading"><div><h2>Comptage du stock</h2><p>La quantité comptée devient la nouvelle référence.</p></div><span class="count">{{ produits|length }}</span></div>
+          <div class="stock-list">{% for produit in produits %}<label class="stock-row"><span><strong>{{ produit.nom }}</strong><small>Déclaré : {{ produit.quantite_en_stock }}</small></span><input name="stock_{{ produit.id_produit }}" type="number" min="0" step="1" value="{{ produit.quantite_en_stock }}" required aria-label="Quantité de {{ produit.nom }}"></label>{% else %}<p class="empty">Aucun produit n’est encore configuré.</p>{% endfor %}</div>
+          <button type="submit" class="button-wide">Valider la prise de poste</button>
+        </section>
+      </form>
+    {% endif %}
+  </div>
+{% endblock %}
