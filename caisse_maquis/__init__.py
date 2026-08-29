@@ -9,9 +9,14 @@ from .extensions import db, migrate
 def create_app(test_config=None):
     load_dotenv()
     app = Flask(__name__, instance_relative_config=True)
+
+    database_url = os.environ.get("DATABASE_URL", "sqlite:///caisse_maquis.db")
+    if database_url.startswith("postgresql://"):
+        database_url = database_url.replace("postgresql://", "postgresql+psycopg://", 1)
+
     app.config.from_mapping(
         SECRET_KEY=os.environ.get("SECRET_KEY", "changez-cette-cle-avant-la-production"),
-        SQLALCHEMY_DATABASE_URI=os.environ.get("DATABASE_URL", "sqlite:///caisse_maquis.db"),
+        SQLALCHEMY_DATABASE_URI=database_url,
         SQLALCHEMY_TRACK_MODIFICATIONS=False,
     )
     if test_config:
