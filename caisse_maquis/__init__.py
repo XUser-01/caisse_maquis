@@ -1,6 +1,6 @@
 import os
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from dotenv import load_dotenv
 from flask import Flask, flash, g, redirect, render_template, request, session, url_for
@@ -24,6 +24,7 @@ def create_app(test_config=None):
         SQLALCHEMY_TRACK_MODIFICATIONS=False,
         SQLALCHEMY_ENGINE_OPTIONS={"pool_pre_ping": True},
         CSRF_ACTIF=True,
+        PERMANENT_SESSION_LIFETIME=timedelta(hours=16),
         MAQUIS_NOM=os.environ.get("MAQUIS_NOM", "VIGNERON"),
         MAQUIS_ADRESSE=os.environ.get("MAQUIS_ADRESSE", "Bobo-Dioulasso, Burkina Faso"),
         MAQUIS_TELEPHONE=os.environ.get("MAQUIS_TELEPHONE", ""),
@@ -95,8 +96,10 @@ def create_app(test_config=None):
     from .routes.auth import auth_bp
     from .routes.admin import admin_bp
     from .routes.caisse import caisse_bp
+    from .routes.pwa import pwa_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(caisse_bp)
+    app.register_blueprint(pwa_bp)
     return app

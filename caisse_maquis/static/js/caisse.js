@@ -300,6 +300,8 @@
   /* ======================================================================
      Après redirection : célébration et impression automatique
      ====================================================================== */
+  // Page servie depuis le cache hors connexion : on ne rejoue ni fête ni impression.
+  if (document.documentElement.dataset.cache) return;
   if (donnees.celebrer) setTimeout(() => window.VG.celebrer(), 250);
   if (donnees.imprimer) setTimeout(() => window.VG.imprimer(donnees.imprimer), donnees.celebrer ? 900 : 300);
 })();
