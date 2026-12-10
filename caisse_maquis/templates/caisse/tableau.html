@@ -10,7 +10,7 @@
   <article class="metric metric-feature reveal" style="--i:0">
     <div class="metric-top"><span>Cash théorique</span><span class="metric-icon">{{ icon('cash') }}</span></div>
     <strong data-countup="{{ totaux.cash_theorique|int }}">{{ totaux.cash_theorique|fcfa }}</strong>
-    <small>Fond {{ session_caisse.montant_initial_cash|fcfa }} + ventes cash{% if totaux.avoirs_recuperes %} − avoirs {{ totaux.avoirs_recuperes|fcfa }}{% endif %}</small>
+    <small>Fond {{ session_caisse.montant_initial_cash|fcfa }} + ventes cash{% if totaux.avoirs_recuperes %} − avoirs {{ totaux.avoirs_recuperes|fcfa }}{% endif %}{% if totaux.depenses %} − dépenses {{ totaux.depenses|fcfa }}{% endif %}</small>
   </article>
   <article class="metric reveal" style="--i:1">
     <div class="metric-top"><span>Mobile Money théorique</span><span class="metric-icon">{{ icon('phone') }}</span></div>
@@ -34,6 +34,7 @@
   <button type="button" class="tab" data-tab="vente">{{ icon('cart') }} Vente</button>
   <button type="button" class="tab" data-tab="tickets">{{ icon('ticket') }} Tickets <span class="count {{ 'is-hot' if nb_en_attente }}">{{ nb_en_attente }}</span></button>
   <button type="button" class="tab" data-tab="stock">{{ icon('box') }} Stock</button>
+  <button type="button" class="tab" data-tab="depenses">{{ icon('wallet') }} Dépenses <span class="count">{{ depenses|length }}</span></button>
   <button type="button" class="tab" data-tab="avoirs">{{ icon('coins') }} Avoirs <span class="count">{{ avoirs|length }}</span></button>
   <button type="button" class="tab" data-tab="serveuses">{{ icon('users') }} Serveuses{% if session_caisse.type_session == 'NUIT' %} <span class="count">{{ presentes|length }}</span>{% endif %}</button>
 </nav>
@@ -46,12 +47,19 @@
         <span class="champ-icone">{{ icon('search') }}<input type="search" placeholder="Rechercher un produit… (touche /)" data-filter=".product" data-search-shortcut></span>
         <span class="pill pill-muted">{{ produits|selectattr('1')|list|length }} disponible{{ 's' if produits|selectattr('1')|list|length > 1 }}</span>
       </div>
+      {% if categories %}
+        <div class="filter-chips" style="margin-bottom:14px" data-categories>
+          <button type="button" class="chip is-active" data-categorie="*">Tout</button>
+          {% for cat in categories %}<button type="button" class="chip" data-categorie="{{ cat }}">{{ cat }}</button>{% endfor %}
+          {% if produits|rejectattr('0.categorie')|list %}<button type="button" class="chip" data-categorie="">Autres</button>{% endif %}
+        </div>
+      {% endif %}
       {% if produits %}
         <div class="product-grid" data-products>
           {% for produit, disponible in produits %}
             <button type="button" class="product reveal {{ 'is-out' if disponible <= 0 }}" style="--i:{{ loop.index0 % 12 }}"
                     data-product data-id="{{ produit.id_produit }}" data-nom="{{ produit.nom }}" data-prix="{{ produit.prix_actuel|int }}"
-                    data-dispo="{{ disponible }}" data-name="{{ produit.nom|lower }}" {{ 'disabled' if disponible <= 0 }}>
+                    data-dispo="{{ disponible }}" data-name="{{ produit.nom|lower }}" data-cat="{{ produit.categorie or '' }}" {{ 'disabled' if disponible <= 0 }}>
               <span class="product-qty" data-qty>0</span>
               <span class="product-initial">{{ produit.nom[:1]|upper }}</span>
               <span class="product-name">{{ produit.nom }}</span>
@@ -72,10 +80,23 @@
     <form method="post" action="{{ url_for('caisse.creer_ticket') }}" class="panel cart" data-cart data-loading>
       {{ csrf() }}
       <div class="cart-head">
-        <h2>{{ icon('receipt') }} Nouveau ticket <span class="cart-badge" data-cart-count>0</span></h2>
+        <h2>{{ icon('receipt') }} <span data-cart-title>Nouveau ticket</span> <span class="cart-badge" data-cart-count>0</span></h2>
         <button type="button" class="btn btn-icon btn-sm btn-ghost" data-cart-close aria-label="Fermer le panier">{{ icon('x') }}</button>
       </div>
       <div class="cart-body">
+        {% if tickets_ouverts %}
+          <label style="margin-bottom:10px">Destination
+            <select name="commande_id" data-cart-target>
+              <option value="">➕ Nouveau ticket</option>
+              {% for commande, total in tickets_ouverts %}<option value="{{ commande.id_commande }}">Ajouter au n° {{ '%03d'|format(commande.numero_ticket) }}{% if commande.libelle %} · {{ commande.libelle }}{% endif %} ({{ total|fcfa }})</option>{% endfor %}
+            </select>
+          </label>
+        {% endif %}
+        <label style="margin-bottom:10px" data-cart-libelle>Table / client (facultatif)
+          <input name="libelle" maxlength="50" placeholder="Ex. Table 4, Moussa, Terrasse…" list="libelles-frequents" autocomplete="off">
+          <datalist id="libelles-frequents">{% for n in range(1, 13) %}<option value="Table {{ n }}">{% endfor %}<option value="Terrasse"><option value="À emporter"></datalist>
+        </label>
+        <div data-cart-serveuse>
         {% if session_caisse.type_session == 'NUIT' %}
           <label style="margin-bottom:10px">Serveuse
             <select name="serveuse_id" required>
@@ -87,6 +108,7 @@
         {% else %}
           <p class="hint" style="margin-bottom:8px">{{ icon('user') }} Session jour : vous êtes la serveuse par défaut.</p>
         {% endif %}
+        </div>
         <div data-cart-lines></div>
         <div class="cart-empty" data-cart-empty>
           <span class="cart-empty-icon">{{ icon('cart') }}</span>
@@ -98,7 +120,7 @@
         <div class="cart-total"><span>Total</span><strong data-cart-total>0 F</strong></div>
         <div class="cart-actions">
           <button type="button" class="btn btn-ghost btn-icon" data-cart-clear title="Vider le panier" aria-label="Vider le panier">{{ icon('x') }}</button>
-          <button type="submit" class="btn" data-cart-submit disabled>{{ icon('check') }} Enregistrer le ticket</button>
+          <button type="submit" class="btn" data-cart-submit disabled>{{ icon('check') }} <span data-cart-submit-label>Enregistrer le ticket</span></button>
         </div>
         <button type="submit" name="imprimer" value="1" class="btn btn-brown btn-sm" data-cart-submit disabled>{{ icon('printer') }} Enregistrer &amp; imprimer l’addition</button>
       </div>
@@ -123,7 +145,7 @@
     {% for commande, total in tickets %}
       <article class="ticket is-{{ commande.statut_paiement|lower }}" data-statut="{{ commande.statut_paiement }}">
         <div class="ticket-head">
-          <span class="ticket-num"><small>N°</small> {{ '%03d'|format(commande.numero_ticket) }}</span>
+          <span class="ticket-num"><small>N°</small> {{ '%03d'|format(commande.numero_ticket) }}{% if commande.libelle %} <span class="pill pill-muted" style="vertical-align:3px">{{ commande.libelle }}</span>{% endif %}</span>
           {{ statut_ticket(commande.statut_paiement) }}
         </div>
         <div class="ticket-meta">
@@ -143,6 +165,7 @@
                     data-confirm="Annuler le ticket n° {{ '%03d'|format(commande.numero_ticket) }} ({{ total|fcfa }}) ? Cette action est définitive.">
                 {{ csrf() }}<button class="btn btn-icon btn-sm btn-soft-danger" title="Annuler" aria-label="Annuler le ticket">{{ icon('x') }}</button>
               </form>
+              <button type="button" class="btn btn-icon btn-sm btn-ghost" title="Ajouter des articles" aria-label="Ajouter des articles" data-add-to="{{ commande.id_commande }}">{{ icon('plus') }}</button>
               <button type="button" class="btn btn-sm btn-success" data-pay
                       data-action="{{ url_for('caisse.payer_ticket', commande_id=commande.id_commande) }}"
                       data-total="{{ total|int }}" data-numero="{{ '%03d'|format(commande.numero_ticket) }}">{{ icon('wallet') }} Encaisser</button>
@@ -176,6 +199,42 @@
         <div class="empty-state">{{ icon('box') }}<strong>Aucun produit</strong></div>
       {% endfor %}
     </div>
+  </div>
+</section>
+
+{# ------------------------------------------------------------- DÉPENSES #}
+<section class="tab-panel" data-tab-panel="depenses">
+  <div class="grid-3">
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title"><span class="panel-icon is-red">{{ icon('wallet') }}</span><div><h2>Dépenses de la session</h2><p>Chaque sortie d’argent est retirée du cash théorique : la clôture reste juste.</p></div></div>
+        <span class="pill pill-bad">{{ totaux.depenses|fcfa }}</span>
+      </div>
+      <div class="list">
+        {% for depense in depenses %}
+          <div class="list-row">
+            <span class="panel-icon is-red">{{ icon('minus') }}</span>
+            <span class="grow"><strong>{{ depense.motif }}</strong><small>{{ depense.date_heure.strftime('%H:%M') }} · {{ depense.auteur.nom }}</small></span>
+            <span class="amount">−{{ depense.montant|fcfa }}</span>
+            <form method="post" action="{{ url_for('caisse.supprimer_depense', depense_id=depense.id_depense) }}" data-confirm="Supprimer la dépense « {{ depense.motif }} » ({{ depense.montant|fcfa }}) ?">
+              {{ csrf() }}<button class="btn btn-icon btn-sm btn-soft-danger" aria-label="Supprimer">{{ icon('x') }}</button>
+            </form>
+          </div>
+        {% else %}
+          <div class="empty-state">{{ icon('wallet') }}<strong>Aucune dépense</strong><span>Glace, charbon, transport… enregistrez-les ici.</span></div>
+        {% endfor %}
+      </div>
+    </div>
+    <form method="post" action="{{ url_for('caisse.ajouter_depense') }}" class="panel halo form-grid" style="align-content:start" data-loading>
+      {{ csrf() }}
+      <div class="panel-title"><span class="panel-icon">{{ icon('plus') }}</span><div><h2>Nouvelle dépense</h2><p class="hint">Payée avec le cash de la caisse.</p></div></div>
+      <div class="quick-amounts" style="margin:0">
+        {% for motif in motifs_depense %}<button type="button" data-set-motif="{{ motif }}">{{ motif }}</button>{% endfor %}
+      </div>
+      <label>Motif<input name="motif" maxlength="120" required placeholder="Ex. Glace pour les frigos" data-motif></label>
+      <label>Montant<span class="champ-montant"><input name="montant" type="number" inputmode="numeric" min="1" step="1" required placeholder="Ex. 1500"></span></label>
+      <button type="submit" class="btn">{{ icon('check') }} Enregistrer la dépense</button>
+    </form>
   </div>
 </section>
 

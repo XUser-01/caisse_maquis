@@ -7,8 +7,8 @@ from sqlalchemy import func, select
 
 from ..extensions import db
 from ..models import (
-    Avoir, CaissePassation, Commande, LigneCommande, Paiement, Passation,
-    Personnel, Presence, Produit, Reapprovisionnement, SessionCaisse, StockPassation,
+    Avoir, CaissePassation, Commande, Depense, LigneCommande, Paiement, Passation,
+    Personnel, Perte, Presence, Produit, Reapprovisionnement, SessionCaisse, StockPassation,
 )
 from .auth import connexion_requise
 
@@ -17,6 +17,8 @@ FOND_DE_CAISSE = Decimal("22000")
 HEURE_DEBUT_NUIT = 17
 PLAFOND_AVOIR = Decimal("500")
 SEUIL_STOCK_BAS = 5
+MOTIFS_DEPENSE = ["Glace", "Charbon", "Gaz", "Transport", "Sachets / emballages", "Eau", "Divers"]
+MOTIFS_PERTE = ["Bouteille cassée", "Produit périmé", "Offert par la maison", "Erreur de service", "Vol constaté"]
 caisse_bp = Blueprint("caisse", __name__, url_prefix="/caisse")
 
 
@@ -135,9 +137,13 @@ def totaux_session(session_caisse):
             Avoir.statut == "RECUPERE",
         )
     ) or 0)
-    cash_theorique = session_caisse.montant_initial_cash + cash_ventes - avoirs_recuperes
+    depenses = Decimal(db.session.scalar(
+        select(func.coalesce(func.sum(Depense.montant), 0)).where(Depense.session_id == session_caisse.id_session)
+    ) or 0)
+    cash_theorique = session_caisse.montant_initial_cash + cash_ventes - avoirs_recuperes - depenses
     om_theorique = session_caisse.montant_initial_om + om_ventes
     resultat = {
+        "depenses": depenses,
         "cash_ventes": cash_ventes,
         "om_ventes": om_ventes,
         "avoirs_recuperes": avoirs_recuperes,
@@ -198,6 +204,10 @@ def index():
         en_attente = [(c, t) for c, t in tickets if c.statut_paiement == "EN_ATTENTE"]
         payes = [(c, t) for c, t in tickets if c.statut_paiement == "PAYEE"]
         a_imprimer = session.pop("a_imprimer", None)
+        depenses = db.session.scalars(
+            select(Depense).where(Depense.session_id == session_caisse.id_session).order_by(Depense.date_heure.desc())
+        ).all()
+        categories = sorted({p.categorie for p, _ in produits if p.categorie})
         return render_template(
             "caisse/tableau.html",
             session_caisse=session_caisse,
@@ -206,6 +216,10 @@ def index():
             serveuses=serveuses,
             presentes=[p for p in presences if p.heure_depart is None],
             tickets=tickets,
+            tickets_ouverts=en_attente,
+            depenses=depenses,
+            categories=categories,
+            motifs_depense=MOTIFS_DEPENSE,
             nb_en_attente=len(en_attente),
             montant_en_attente=sum((t for _, t in en_attente), Decimal("0")),
             nb_payes=len(payes),
@@ -301,6 +315,15 @@ def verifier_stock():
             ))
             ecarts = ecarts or quantite_declaree != quantite_verifiee
         passation.statut = "AVEC_ECART" if ecarts else "VALIDEE"
+
+        # Report : les tickets restés en attente passent sur la nouvelle session.
+        reportes = db.session.scalars(select(Commande).where(
+            Commande.session_id == precedente.id_session, Commande.statut_paiement == "EN_ATTENTE")).all()
+        for commande in reportes:
+            commande.session_id = nouvelle_session.id_session
+        if reportes:
+            flash(f"{len(reportes)} ticket{'s' if len(reportes) > 1 else ''} en attente de la session précédente "
+                  f"repris dans votre session.", "info")
 
     for produit in produits:
         produit.quantite_en_stock = stocks_verifies[produit.id_produit]
@@ -398,6 +421,38 @@ def creer_ticket():
               "Les tickets en attente réservent déjà le stock restant.", "erreur")
         return retour_caisse("vente")
 
+    libelle = (request.form.get("libelle") or "").strip()[:50] or None
+    commande_existante = None
+    if request.form.get("commande_id"):
+        try:
+            commande_existante = db.session.get(Commande, int(request.form["commande_id"]))
+        except ValueError:
+            commande_existante = None
+        if (commande_existante is None or commande_existante.session_id != session_caisse.id_session
+                or commande_existante.statut_paiement != "EN_ATTENTE"):
+            flash("Ce ticket n’est plus ouvert : impossible d’y ajouter des articles.", "erreur")
+            return retour_caisse("vente")
+
+    if commande_existante is not None:
+        for produit_id, quantite in lignes.items():
+            produit = produits[produit_id]
+            ligne = next((l for l in commande_existante.lignes
+                          if l.produit_id == produit_id and l.prix_unitaire == produit.prix_actuel), None)
+            if ligne is not None:
+                ligne.quantite += quantite
+            else:
+                db.session.add(LigneCommande(commande_id=commande_existante.id_commande, produit_id=produit_id,
+                                             quantite=quantite, prix_unitaire=produit.prix_actuel,
+                                             prix_achat_unitaire=produit.prix_achat))
+        if libelle:
+            commande_existante.libelle = libelle
+        db.session.commit()
+        if request.form.get("imprimer") == "1":
+            preparer_impression(commande_existante.id_commande)
+        flash(f"Articles ajoutés au ticket n° {commande_existante.numero_ticket:03d} "
+              f"(nouveau total : {int(total_commande(commande_existante))} F).", "succes")
+        return retour_caisse("tickets")
+
     if session_caisse.type_session == "JOUR":
         serveuse_id = session_caisse.personnel_id
     else:
@@ -418,12 +473,14 @@ def creer_ticket():
     dernier_numero = db.session.scalar(select(func.max(Commande.numero_ticket)).where(
         Commande.annee_iso == iso.year, Commande.semaine_iso == iso.week)) or 0
     commande = Commande(session_id=session_caisse.id_session, serveuse_id=serveuse_id,
-                        annee_iso=iso.year, semaine_iso=iso.week, numero_ticket=dernier_numero + 1)
+                        annee_iso=iso.year, semaine_iso=iso.week, numero_ticket=dernier_numero + 1,
+                        libelle=libelle)
     db.session.add(commande)
     db.session.flush()
     db.session.add_all([
         LigneCommande(commande_id=commande.id_commande, produit_id=produit_id, quantite=quantite,
-                      prix_unitaire=produits[produit_id].prix_actuel)
+                      prix_unitaire=produits[produit_id].prix_actuel,
+                      prix_achat_unitaire=produits[produit_id].prix_achat)
         for produit_id, quantite in lignes.items()
     ])
     db.session.commit()
@@ -580,7 +637,10 @@ def fermer_session():
     session_caisse.statut = "FERMEE"
     db.session.commit()
     session["bilan_a_imprimer"] = session_caisse.id_session
-    flash("Session clôturée. Les écarts éventuels seront visibles à la prochaine passation.", "succes")
+    message = "Session clôturée. Les écarts éventuels seront visibles à la prochaine passation."
+    if en_attente:
+        message += f" {en_attente} ticket{'s' if en_attente > 1 else ''} en attente sera repris par le caissier suivant."
+    flash(message, "succes")
     return redirect(url_for("caisse.bilans"))
 
 
@@ -612,10 +672,70 @@ def reapprovisionnement():
     produits = db.session.scalars(select(Produit).order_by(Produit.nom)).all()
     historiques = db.session.scalars(
         select(Reapprovisionnement).order_by(Reapprovisionnement.date_heure.desc()).limit(20)).all()
+    pertes = db.session.scalars(select(Perte).order_by(Perte.date_heure.desc()).limit(20)).all()
     return render_template("caisse/reapprovisionnement.html", produits=produits, historiques=historiques,
+                           pertes=pertes, motifs_perte=MOTIFS_PERTE,
                            seuil_stock_bas=SEUIL_STOCK_BAS,
                            session_caisse=session_ouverte_du_caissier(),
                            produit_choisi=request.args.get("produit", type=int))
+
+
+@caisse_bp.route("/pertes", methods=["POST"])
+@connexion_requise("CAISSIER")
+def declarer_perte():
+    try:
+        produit_id, quantite = int(request.form.get("produit_id", "")), int(request.form.get("quantite", ""))
+    except ValueError:
+        produit_id, quantite = 0, 0
+    motif = (request.form.get("motif") or "").strip()[:120]
+    produit = db.session.get(Produit, produit_id)
+    if produit is None or quantite <= 0 or not motif:
+        flash("Indiquez le produit, la quantité perdue et le motif.", "erreur")
+    elif quantite > produit.quantite_en_stock:
+        flash(f"Impossible : il ne reste que {produit.quantite_en_stock} {produit.nom} en stock.", "erreur")
+    else:
+        session_caisse = session_ouverte_du_caissier()
+        produit.quantite_en_stock -= quantite
+        db.session.add(Perte(produit_id=produit.id_produit, personnel_id=session["personnel_id"],
+                             session_id=session_caisse.id_session if session_caisse else None,
+                             quantite=quantite, motif=motif))
+        db.session.commit()
+        flash(f"Perte enregistrée : −{quantite} {produit.nom} ({motif}). Stock restant : {produit.quantite_en_stock}.", "info")
+    return redirect(url_for("caisse.reapprovisionnement") + "#pertes")
+
+
+@caisse_bp.route("/depenses", methods=["POST"])
+@connexion_requise("CAISSIER")
+def ajouter_depense():
+    session_caisse = session_ouverte_du_caissier()
+    montant = montant_saisi("montant", "")
+    motif = (request.form.get("motif") or "").strip()[:120]
+    if session_caisse is None:
+        flash("Ouvrez une session avant d’enregistrer une dépense.", "erreur")
+    elif not motif or montant is None or montant <= 0:
+        flash("Indiquez un motif et un montant positif.", "erreur")
+    elif montant > totaux_session(session_caisse)["cash_theorique"]:
+        flash("Montant supérieur au cash disponible en caisse : vérifiez la saisie.", "erreur")
+    else:
+        db.session.add(Depense(session_id=session_caisse.id_session, personnel_id=session["personnel_id"],
+                               motif=motif, montant=montant))
+        db.session.commit()
+        flash(f"Dépense enregistrée : {motif} — {int(montant)} F retirés du cash théorique.", "succes")
+    return retour_caisse("depenses")
+
+
+@caisse_bp.route("/depenses/<int:depense_id>/supprimer", methods=["POST"])
+@connexion_requise("CAISSIER")
+def supprimer_depense(depense_id):
+    session_caisse = session_ouverte_du_caissier()
+    depense = db.session.get(Depense, depense_id)
+    if session_caisse is None or depense is None or depense.session_id != session_caisse.id_session:
+        flash("Seule une dépense de votre session en cours peut être supprimée.", "erreur")
+    else:
+        db.session.delete(depense)
+        db.session.commit()
+        flash("Dépense supprimée.", "info")
+    return retour_caisse("depenses")
 
 
 @caisse_bp.route("/avoirs/<int:avoir_id>/recuperer", methods=["POST"])
@@ -653,6 +773,13 @@ def bilans():
     )
 
 
+def cout_unitaire(ligne):
+    """Prix d'achat figé à la vente ; à défaut, prix d'achat actuel du produit."""
+    if ligne.prix_achat_unitaire is not None:
+        return ligne.prix_achat_unitaire
+    return ligne.produit.prix_achat or Decimal("0")
+
+
 def detail_session(session_caisse):
     commandes = db.session.scalars(
         select(Commande).where(Commande.session_id == session_caisse.id_session)
@@ -661,6 +788,7 @@ def detail_session(session_caisse):
     par_serveuse = defaultdict(lambda: {"tickets": 0, "montant": Decimal("0")})
     compteurs = {"PAYEE": 0, "EN_ATTENTE": 0, "ANNULEE": 0}
     chiffre = Decimal("0")
+    cout = Decimal("0")
     for commande in commandes:
         compteurs[commande.statut_paiement] += 1
         if commande.statut_paiement != "PAYEE":
@@ -672,7 +800,14 @@ def detail_session(session_caisse):
         for ligne in commande.lignes:
             ventes_produits[ligne.produit.nom]["quantite"] += ligne.quantite
             ventes_produits[ligne.produit.nom]["montant"] += ligne.quantite * ligne.prix_unitaire
+            cout += ligne.quantite * cout_unitaire(ligne)
     return {
+        "cout": cout,
+        "benefice": chiffre - cout,
+        "depenses": db.session.scalars(select(Depense).where(Depense.session_id == session_caisse.id_session)
+                                       .order_by(Depense.date_heure)).all(),
+        "pertes": db.session.scalars(select(Perte).where(Perte.session_id == session_caisse.id_session)
+                                     .order_by(Perte.date_heure)).all(),
         "compteurs": compteurs,
         "chiffre": chiffre,
         "ventes_produits": sorted(ventes_produits.items(), key=lambda item: -item[1]["montant"]),
