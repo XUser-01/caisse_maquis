@@ -1,16 +1,16 @@
 {% extends "layout_app.html" %}
 {% from "_ui.html" import icon, csrf with context %}
 {% set actif = 'stock' %}
-{% block title %}Réapprovisionnement{% endblock %}
-{% block sous_titre %}Réapprovisionnement{% endblock %}
+{% block title %}Stock{% endblock %}
+{% block sous_titre %}Stock : réceptions &amp; pertes{% endblock %}
 {% block content %}
 <div class="page-head reveal">
   <div>
     <p class="eyebrow">Stock</p>
-    <h1>Réapprovisionnement</h1>
-    <p class="intro">Enregistrez chaque livraison reçue : le stock est mis à jour immédiatement et l’historique est conservé.</p>
+    <h1>Réceptions &amp; pertes</h1>
+    <p class="intro">Enregistrez chaque livraison reçue et chaque bouteille cassée ou offerte : le stock reste juste et tout est tracé.</p>
   </div>
-  <a class="btn btn-ghost" href="{{ url_for('caisse.index') }}">{{ icon('arrow-left') }} Retour à la caisse</a>
+  <a class="btn btn-ghost" href="{{ url_for('caisse.index') }}">{{ icon('arrow-left') }} {{ 'Retour à la caisse' if session_caisse else 'Prise de poste' }}</a>
 </div>
 
 <div class="grid-3">
@@ -38,7 +38,37 @@
       </form>
     </section>
 
-    <section class="panel reveal" style="--i:2">
+    <section class="panel reveal" style="--i:2" id="pertes">
+      <div class="panel-head"><div class="panel-title"><span class="panel-icon is-red">{{ icon('alert') }}</span><div><h2>Déclarer une perte</h2><p>Casse, produit périmé, offert… Le stock est diminué sans vente.</p></div></div></div>
+      <form method="post" action="{{ url_for('caisse.declarer_perte') }}" class="form-grid" data-loading>
+        {{ csrf() }}
+        <div class="form-row">
+          <label>Produit
+            <select name="produit_id" required>
+              <option value="">Choisir un produit</option>
+              {% for produit in produits if produit.quantite_en_stock > 0 %}<option value="{{ produit.id_produit }}">{{ produit.nom }} — stock {{ produit.quantite_en_stock }}</option>{% endfor %}
+            </select>
+          </label>
+          <label>Quantité perdue<input name="quantite" type="number" inputmode="numeric" min="1" step="1" value="1" required></label>
+        </div>
+        <div class="quick-amounts" style="margin:0">{% for motif in motifs_perte %}<button type="button" data-set-motif="{{ motif }}">{{ motif }}</button>{% endfor %}</div>
+        <label>Motif<input name="motif" maxlength="120" required placeholder="Ex. Bouteille cassée au service" data-motif></label>
+        <button type="submit" class="btn btn-danger">{{ icon('minus') }} Retirer du stock</button>
+      </form>
+      {% if pertes %}
+      <div class="list" style="margin-top:16px">
+        {% for perte in pertes %}
+          <div class="list-row">
+            <span class="panel-icon is-red">{{ icon('minus') }}</span>
+            <span class="grow"><strong>{{ perte.produit.nom }} · {{ perte.motif }}</strong><small>{{ perte.declaree_par.nom }} · {{ perte.date_heure.strftime('%d/%m/%Y %H:%M') }}</small></span>
+            <span class="pill pill-bad">−{{ perte.quantite }}</span>
+          </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </section>
+
+    <section class="panel reveal" style="--i:3">
       <div class="panel-head"><div class="panel-title"><span class="panel-icon">{{ icon('clock') }}</span><div><h2>Dernières réceptions</h2><p>Les 20 derniers mouvements.</p></div></div></div>
       <div class="list">
         {% for entree in historiques %}

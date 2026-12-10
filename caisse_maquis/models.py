@@ -68,10 +68,13 @@ class Produit(db.Model):
     nom = db.Column(db.String(100), nullable=False)
     quantite_en_stock = db.Column(db.Integer, nullable=False, default=0)
     prix_actuel = db.Column(db.Numeric(12, 0), nullable=False)
+    prix_achat = db.Column(db.Numeric(12, 0), nullable=True)
+    categorie = db.Column(db.String(50), nullable=True)
     actif = db.Column(db.Boolean, nullable=False, default=True)
 
     __table_args__ = (
         CheckConstraint("prix_actuel >= 0", name="ck_produit_prix"),
+        CheckConstraint("prix_achat IS NULL OR prix_achat >= 0", name="ck_produit_prix_achat"),
         CheckConstraint("quantite_en_stock >= 0", name="ck_produit_stock"),
         Index("uq_produit_nom_insensible", func.lower(nom), unique=True),
     )
@@ -121,6 +124,7 @@ class Commande(db.Model):
     numero_ticket = db.Column(db.Integer, nullable=False)
     heure_commande = db.Column(db.DateTime(timezone=True), nullable=False, default=maintenant_utc)
     statut_paiement = db.Column(db.String(20), nullable=False, default="EN_ATTENTE")
+    libelle = db.Column(db.String(50), nullable=True)
 
     session_caisse = db.relationship("SessionCaisse")
     serveuse = db.relationship("Personnel")
@@ -141,6 +145,7 @@ class LigneCommande(db.Model):
     produit_id = db.Column(db.Integer, db.ForeignKey("produit.id_produit"), nullable=False)
     quantite = db.Column(db.Integer, nullable=False)
     prix_unitaire = db.Column(db.Numeric(12, 0), nullable=False)
+    prix_achat_unitaire = db.Column(db.Numeric(12, 0), nullable=True)
 
     commande = db.relationship("Commande", backref="lignes")
     produit = db.relationship("Produit")
@@ -256,3 +261,38 @@ class StockPassation(db.Model):
         CheckConstraint("quantite_verifiee >= 0", name="ck_stock_passation_verifie"),
         UniqueConstraint("passation_id", "produit_id", name="uq_stock_passation_produit"),
     )
+
+
+class Depense(db.Model):
+    """Sortie de cash pendant une session (glace, charbon, transport…)."""
+    __tablename__ = "depense"
+
+    id_depense = db.Column(db.Integer, primary_key=True)
+    session_id = db.Column(db.Integer, db.ForeignKey("session_caisse.id_session"), nullable=False)
+    personnel_id = db.Column(db.Integer, db.ForeignKey("personnel.id_personnel"), nullable=False)
+    motif = db.Column(db.String(120), nullable=False)
+    montant = db.Column(db.Numeric(12, 0), nullable=False)
+    date_heure = db.Column(db.DateTime(timezone=True), nullable=False, default=maintenant_utc)
+
+    session_caisse = db.relationship("SessionCaisse")
+    auteur = db.relationship("Personnel")
+
+    __table_args__ = (CheckConstraint("montant > 0", name="ck_depense_montant"),)
+
+
+class Perte(db.Model):
+    """Sortie de stock hors vente (casse, péremption, offert…)."""
+    __tablename__ = "perte"
+
+    id_perte = db.Column(db.Integer, primary_key=True)
+    produit_id = db.Column(db.Integer, db.ForeignKey("produit.id_produit"), nullable=False)
+    personnel_id = db.Column(db.Integer, db.ForeignKey("personnel.id_personnel"), nullable=False)
+    session_id = db.Column(db.Integer, db.ForeignKey("session_caisse.id_session"), nullable=True)
+    quantite = db.Column(db.Integer, nullable=False)
+    motif = db.Column(db.String(120), nullable=False)
+    date_heure = db.Column(db.DateTime(timezone=True), nullable=False, default=maintenant_utc)
+
+    produit = db.relationship("Produit")
+    declaree_par = db.relationship("Personnel")
+
+    __table_args__ = (CheckConstraint("quantite > 0", name="ck_perte_quantite"),)

@@ -27,6 +27,7 @@
     <div class="ligne"><span>{{ commande.heure_commande.strftime('%d/%m/%Y') }}</span><span>{{ commande.heure_commande.strftime('%H:%M') }}</span></div>
     <div class="ligne"><span>Caisse : {{ commande.session_caisse.caissier.nom }}</span><span>{{ commande.session_caisse.type_session|capitalize }}</span></div>
     <div class="ligne"><span>Servi par : {{ commande.serveuse.nom }}</span></div>
+    {% if commande.libelle %}<div class="bandeau" style="font-size:15px">{{ commande.libelle|upper }}</div>{% endif %}
     {% if copie %}<div class="c gras petit">— DUPLICATA —</div>{% endif %}
 
     <hr class="sep2">

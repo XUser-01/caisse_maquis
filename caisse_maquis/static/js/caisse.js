@@ -150,6 +150,49 @@
   }
 
   /* ======================================================================
+     Catégories + destination du panier (nouveau ticket / ticket ouvert)
+     ====================================================================== */
+  $$("[data-categorie]").forEach((chip) => chip.addEventListener("click", () => {
+    const cat = chip.dataset.categorie;
+    $$("[data-categorie]").forEach((c) => c.classList.toggle("is-active", c === chip));
+    let n = 0;
+    tuiles.forEach((t) => {
+      const off = cat !== "*" && t.dataset.cat !== cat;
+      t.classList.toggle("cat-off", off);
+      if (!off) { t.style.animation = reduitMouvement ? "none" : `monter .4s ${Math.min(n, 12) * 30}ms both var(--ease)`; n += 1; }
+    });
+  }));
+
+  const cible = $("[data-cart-target]");
+  const blocServeuse = $("[data-cart-serveuse]");
+  const libelleSubmit = $("[data-cart-submit-label]");
+  const majCible = () => {
+    if (!cible) return;
+    const ajout = !!cible.value;
+    if (blocServeuse) {
+      blocServeuse.hidden = ajout;
+      const sel = blocServeuse.querySelector("select");
+      if (sel) sel.required = !ajout;
+    }
+    if (libelleSubmit) libelleSubmit.textContent = ajout ? `Ajouter au ticket ${cible.selectedOptions[0].textContent.match(/n° \d+/)[0]}` : "Enregistrer le ticket";
+    form?.classList.toggle("halo", ajout);
+    const titre = $("[data-cart-title]");
+    if (titre) titre.textContent = ajout ? "Ajout au ticket" : "Nouveau ticket";
+  };
+  cible?.addEventListener("change", majCible);
+  majCible();
+  document.addEventListener("click", (e) => {
+    const bouton = e.target.closest("[data-add-to]");
+    if (!bouton || !cible) return;
+    cible.value = bouton.dataset.addTo;
+    majCible();
+    window.VG.activerOnglet?.("vente");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (window.innerWidth <= 980) form.classList.add("is-open");
+    window.VG.toast("Touchez les produits à ajouter à ce ticket.", "info");
+  });
+
+  /* ======================================================================
      Filtre des tickets
      ====================================================================== */
   const tickets = $$("[data-ticket-grid] .ticket");

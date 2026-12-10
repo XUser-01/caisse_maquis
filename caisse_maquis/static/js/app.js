@@ -55,9 +55,9 @@
     const zone = $(".toasts");
     if (!zone) return;
     const toast = document.createElement("div");
-    toast.className = `toast toast-${categorie}`;
+    toast.className = `toast toast-${categorie === "impression" ? "info" : categorie}`;
     const svg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
-    const icones = { succes: '<circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/>', erreur: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>', info: '<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/>' };
+    const icones = { succes: '<circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/>', erreur: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>', info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>', impression: '<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/>' };
     toast.innerHTML = `<span class="toast-icon">${svg(icones[categorie] || icones.info)}</span><p></p><button type="button" class="toast-close" aria-label="Fermer">${svg('<path d="M18 6 6 18M6 6l12 12"/>')}</button>`;
     toast.querySelector("p").textContent = message;
     zone.append(toast);
@@ -282,6 +282,12 @@
     maj();
   }
 
+  /* ---------- Motifs rapides (dépenses, pertes) ---------- */
+  $$("[data-set-motif]").forEach((b) => b.addEventListener("click", () => {
+    const champ = b.closest("form").querySelector("[data-motif]");
+    if (champ) { champ.value = b.dataset.setMotif; champ.focus(); }
+  }));
+
   /* ---------- Impression via un cadre caché (pas de pop-up bloquée) ---------- */
   const imprimer = (url) => {
     $$(".print-frame").forEach((f) => f.remove());
@@ -290,12 +296,19 @@
     cadre.setAttribute("aria-hidden", "true");
     cadre.src = url;
     document.body.append(cadre);
-    window.VG.toast("Préparation de l’impression…", "info");
+    window.VG.toast("Préparation de l’impression…", "impression");
   };
   window.VG.imprimer = imprimer;
   document.addEventListener("click", (e) => {
     const bouton = e.target.closest("[data-print-url]");
     if (bouton) { e.preventDefault(); imprimer(bouton.dataset.printUrl); }
+  });
+
+  /* ---------- Ouverture générique d'une modale ---------- */
+  document.addEventListener("click", (e) => {
+    const bouton = e.target.closest("[data-open-modal]");
+    const modale = bouton && $(bouton.dataset.openModal);
+    if (modale) ouvrirModale(modale);
   });
 
   /* ---------- Réinitialisation de mot de passe (admin) ---------- */

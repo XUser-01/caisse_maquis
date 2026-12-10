@@ -216,3 +216,28 @@ StockPassation       — comparaison déclaré/vérifié, par produit
 8. Passer à l'étape suivante
 
 Aucune fonctionnalité n'est codée sans être passée par les étapes 1 à 3 en premier.
+
+---
+
+## 15. Évolutions V4 (décembre 2026)
+
+### Règles métier modifiées
+- **Cash théorique** = fond de caisse + paiements CASH − avoirs remis − **dépenses de la session**.
+- **Tickets en attente à la clôture** : ils ne restent plus bloqués. À l'ouverture de la session suivante (Cas B), ils sont **reportés automatiquement** sur la nouvelle session (`Commande.session_id` mis à jour) et peuvent être encaissés normalement.
+- **Clôture d'office** : si un caissier part sans clôturer, l'ADMIN peut fermer la session en saisissant le cash et le Mobile Money constatés. Cela débloque l'ouverture suivante.
+
+### Nouvelles données (migration `c7e3a91f2d40`)
+```text
+Produit.categorie            — regroupement (Bières, Sucreries, Grillades…) pour l'écran de vente
+Produit.prix_achat           — facultatif, sert au calcul de la marge
+LigneCommande.prix_achat_unitaire — figé à la vente, comme prix_unitaire
+Commande.libelle             — nom de table ou de client (« Table 4 », « Moussa »)
+Depense                      — sortie de cash d'une session (motif, montant, auteur, date)
+Perte                        — sortie de stock hors vente (produit, quantité, motif, auteur, session)
+```
+
+### Nouvelles fonctionnalités
+- Ajouter des articles à un ticket encore en attente (la table recommande).
+- Impression thermique 80 mm : addition, reçu payé, rapport de clôture.
+- Rapports ADMIN par période : chiffre d'affaires, marge estimée, dépenses, pertes, résultat net, ventes par produit / catégorie / caissier, export CSV.
+- Liste des passations avec écarts (détail cash, OM et stock par produit).

@@ -14,7 +14,7 @@
   <nav class="nav" aria-label="Navigation principale">
     {% if role_connecte == 'CAISSIER' %}
       <a href="{{ url_for('caisse.index') }}" class="{{ 'is-active' if actif == 'caisse' }}">{{ icon('store') }}<span>Caisse</span></a>
-      <a href="{{ url_for('caisse.reapprovisionnement') }}" class="{{ 'is-active' if actif == 'stock' }}">{{ icon('truck') }}<span>Réappro</span></a>
+      <a href="{{ url_for('caisse.reapprovisionnement') }}" class="{{ 'is-active' if actif == 'stock' }}">{{ icon('truck') }}<span>Stock</span></a>
       <a href="{{ url_for('caisse.bilans') }}" class="{{ 'is-active' if actif == 'bilans' }}">{{ icon('chart') }}<span>Bilans</span></a>
       {% if session_caisse is defined and session_caisse %}
         <a href="{{ url_for('caisse.cloture') }}" class="nav-danger {{ 'is-active' if actif == 'cloture' }}">{{ icon('power') }}<span>Clôturer</span></a>
@@ -23,6 +23,7 @@
       <a href="{{ url_for('admin.index') }}#tableau" class="{{ 'is-active' if actif == 'tableau' }}">{{ icon('chart') }}<span>Tableau de bord</span></a>
       <a href="{{ url_for('admin.index') }}#produits">{{ icon('box') }}<span>Produits</span></a>
       <a href="{{ url_for('admin.index') }}#equipe">{{ icon('users') }}<span>Équipe</span></a>
+      <a href="{{ url_for('admin.rapports') }}" class="{{ 'is-active' if actif == 'rapports' }}">{{ icon('trend') }}<span>Rapports</span></a>
       <a href="{{ url_for('admin.index') }}#bilans">{{ icon('receipt') }}<span>Bilans</span></a>
     {% endif %}
   </nav>

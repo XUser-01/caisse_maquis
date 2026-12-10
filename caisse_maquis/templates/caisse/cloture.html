@@ -24,7 +24,7 @@
       <label class="money-card">
         <span class="money-card-head"><span>{{ icon('cash') }} Cash réel compté</span><span class="ecart" data-etat="vide">À compter</span></span>
         <span class="champ-montant"><input name="montant_final_cash" type="number" inputmode="numeric" min="0" step="1" required placeholder="Fond + recettes" data-attendu="{{ totaux.cash_theorique|int }}"></span>
-        <span class="ref">Théorique : <b>{{ totaux.cash_theorique|fcfa }}</b> = fond {{ session_caisse.montant_initial_cash|fcfa }} + ventes {{ totaux.cash_ventes|fcfa }}{% if totaux.avoirs_recuperes %} − avoirs {{ totaux.avoirs_recuperes|fcfa }}{% endif %}</span>
+        <span class="ref">Théorique : <b>{{ totaux.cash_theorique|fcfa }}</b> = fond {{ session_caisse.montant_initial_cash|fcfa }} + ventes {{ totaux.cash_ventes|fcfa }}{% if totaux.avoirs_recuperes %} − avoirs {{ totaux.avoirs_recuperes|fcfa }}{% endif %}{% if totaux.depenses %} − dépenses {{ totaux.depenses|fcfa }}{% endif %}</span>
       </label>
       <label class="money-card">
         <span class="money-card-head"><span>{{ icon('phone') }} Mobile Money réel</span><span class="ecart" data-etat="vide">À compter</span></span>
@@ -37,12 +37,12 @@
   {% if en_attente %}
   <section class="panel reveal" style="--i:2;border-color:rgba(255,197,61,.4)">
     <div class="panel-head">
-      <div class="panel-title"><span class="panel-icon is-gold">{{ icon('alert') }}</span><div><h2>{{ en_attente|length }} ticket{{ 's' if en_attente|length > 1 }} encore en attente</h2><p>Ils ne seront pas encaissés par cette clôture.</p></div></div>
+      <div class="panel-title"><span class="panel-icon is-gold">{{ icon('alert') }}</span><div><h2>{{ en_attente|length }} ticket{{ 's' if en_attente|length > 1 }} encore en attente</h2><p>Ils seront automatiquement repris par le caissier suivant à l’ouverture de sa session.</p></div></div>
     </div>
     <div class="filter-chips" style="margin-bottom:14px">
       {% for commande, total in en_attente %}<span class="pill pill-wait">N° {{ '%03d'|format(commande.numero_ticket) }} · {{ total|fcfa }}</span>{% endfor %}
     </div>
-    <label class="switch"><input type="checkbox" name="confirmer_tickets_attente" required><span class="switch-track"></span>Je confirme avoir vérifié ces tickets et souhaite clôturer malgré tout.</label>
+    <label class="switch"><input type="checkbox" name="confirmer_tickets_attente" required><span class="switch-track"></span>Je confirme : ces tickets seront transmis au caissier suivant.</label>
   </section>
   {% endif %}
 

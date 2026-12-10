@@ -32,6 +32,7 @@
     <div class="ligne"><span>Fond de caisse</span><span>{{ s.montant_initial_cash|fcfa }}</span></div>
     <div class="ligne"><span>+ Ventes espèces</span><span>{{ totaux.cash_ventes|fcfa }}</span></div>
     {% if totaux.avoirs_recuperes %}<div class="ligne"><span>− Avoirs remis</span><span>{{ totaux.avoirs_recuperes|fcfa }}</span></div>{% endif %}
+    {% if totaux.depenses %}<div class="ligne"><span>− Dépenses</span><span>{{ totaux.depenses|fcfa }}</span></div>{% endif %}
     <div class="ligne gras"><span>= Théorique</span><span>{{ totaux.cash_theorique|fcfa }}</span></div>
     {% if s.statut == 'FERMEE' %}
       <div class="ligne"><span>Compté</span><span>{{ s.montant_final_cash|fcfa }}</span></div>
@@ -55,6 +56,28 @@
         <thead><tr><th>Produit vendu</th><th class="r">Qté</th><th class="r">Montant</th></tr></thead>
         <tbody>{% for nom, v in detail.ventes_produits %}<tr><td>{{ nom }}</td><td class="r">{{ v.quantite }}</td><td class="r">{{ v.montant|nombre }}</td></tr>{% endfor %}</tbody>
       </table>
+    {% endif %}
+
+    {% if detail.depenses %}
+      <hr class="sep">
+      <table>
+        <thead><tr><th>Dépense</th><th class="r">Heure</th><th class="r">Montant</th></tr></thead>
+        <tbody>{% for d in detail.depenses %}<tr><td>{{ d.motif }}</td><td class="r">{{ d.date_heure.strftime('%H:%M') }}</td><td class="r">{{ d.montant|nombre }}</td></tr>{% endfor %}</tbody>
+      </table>
+    {% endif %}
+
+    {% if detail.pertes %}
+      <hr class="sep">
+      <table>
+        <thead><tr><th>Perte de stock</th><th class="r">Qté</th></tr></thead>
+        <tbody>{% for p in detail.pertes %}<tr><td>{{ p.produit.nom }} ({{ p.motif }})</td><td class="r">{{ p.quantite }}</td></tr>{% endfor %}</tbody>
+      </table>
+    {% endif %}
+
+    {% if imprime_par.role == 'ADMIN' %}
+      <hr class="sep">
+      <div class="ligne"><span>Coût d’achat estimé</span><span>{{ detail.cout|fcfa }}</span></div>
+      <div class="ligne gras"><span>Marge brute estimée</span><span>{{ detail.benefice|fcfa }}</span></div>
     {% endif %}
 
     {% if s.type_session == 'NUIT' and detail.par_serveuse %}
