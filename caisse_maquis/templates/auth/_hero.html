@@ -1,0 +1,15 @@
+{% from "_ui.html" import icon, logo with context %}
+<section class="auth-hero">
+  <div class="auth-hero-top">{{ logo('logo-lg') }}<strong>{{ maquis.nom }}</strong></div>
+  <div>
+    <h1>La caisse du maquis, <em>sans prise de tête.</em></h1>
+    <p>Tickets, encaissements cash &amp; Mobile Money, stock et passations entre caissiers : tout est tracé, du service de jour jusqu’à la nuit.</p>
+    <div class="auth-features">
+      <span>{{ icon('ticket') }} Tickets imprimables</span>
+      <span>{{ icon('phone') }} Cash &amp; Mobile Money</span>
+      <span>{{ icon('shield') }} Passations sécurisées</span>
+    </div>
+  </div>
+  <small style="color:rgba(255,240,228,.5)">{{ maquis.adresse }}</small>
+  <div class="orbites" aria-hidden="true"><i></i><i></i><i></i></div>
+</section>

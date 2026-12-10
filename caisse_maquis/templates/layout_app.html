@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, logo, pill_session with context %}
+{% block body %}
+<header class="topbar">
+  <a class="brand" href="{{ url_for('auth.accueil') }}">
+    {{ logo() }}
+    <span class="brand-text">
+      <strong>{{ maquis.nom }}</strong>
+      <small>{% block sous_titre %}{{ 'Administration' if role_connecte == 'ADMIN' else 'Caisse' }}{% endblock %}</small>
+    </span>
+  </a>
+  {% if session_caisse is defined and session_caisse %}{{ pill_session(session_caisse.type_session) }}{% endif %}
+
+  <nav class="nav" aria-label="Navigation principale">
+    {% if role_connecte == 'CAISSIER' %}
+      <a href="{{ url_for('caisse.index') }}" class="{{ 'is-active' if actif == 'caisse' }}">{{ icon('store') }}<span>Caisse</span></a>
+      <a href="{{ url_for('caisse.reapprovisionnement') }}" class="{{ 'is-active' if actif == 'stock' }}">{{ icon('truck') }}<span>Réappro</span></a>
+      <a href="{{ url_for('caisse.bilans') }}" class="{{ 'is-active' if actif == 'bilans' }}">{{ icon('chart') }}<span>Bilans</span></a>
+      {% if session_caisse is defined and session_caisse %}
+        <a href="{{ url_for('caisse.cloture') }}" class="nav-danger {{ 'is-active' if actif == 'cloture' }}">{{ icon('power') }}<span>Clôturer</span></a>
+      {% endif %}
+    {% elif role_connecte == 'ADMIN' %}
+      <a href="{{ url_for('admin.index') }}#tableau" class="{{ 'is-active' if actif == 'tableau' }}">{{ icon('chart') }}<span>Tableau de bord</span></a>
+      <a href="{{ url_for('admin.index') }}#produits">{{ icon('box') }}<span>Produits</span></a>
+      <a href="{{ url_for('admin.index') }}#equipe">{{ icon('users') }}<span>Équipe</span></a>
+      <a href="{{ url_for('admin.index') }}#bilans">{{ icon('receipt') }}<span>Bilans</span></a>
+    {% endif %}
+  </nav>
+
+  <div class="topbar-tools">
+    <div class="clock" data-clock><strong>--<span class="sep">:</span>--</strong><small>&nbsp;</small></div>
+    <button type="button" class="btn btn-icon theme-toggle" data-theme-toggle aria-label="Changer de thème" title="Thème jour / nuit">{{ icon('moon', 'icon-moon') }}{{ icon('sun', 'icon-sun') }}</button>
+    {% if personnel_connecte %}
+      <div class="user-chip" title="{{ personnel_connecte.nom }}">
+        <span class="avatar">{{ personnel_connecte.nom[:1]|upper }}</span>
+        <span>{{ personnel_connecte.nom }}</span>
+      </div>
+    {% endif %}
+    <a class="btn btn-icon btn-ghost" href="{{ url_for('auth.deconnexion') }}" aria-label="Se déconnecter" title="Se déconnecter">{{ icon('logout') }}</a>
+  </div>
+</header>
+
+<main class="page {% block page_class %}{% endblock %}">
+  {% block content %}{% endblock %}
+</main>
+{% endblock %}

@@ -1,6 +1,6 @@
 from functools import wraps
 
-from flask import Blueprint, flash, redirect, render_template, request, session, url_for
+from flask import Blueprint, flash, g, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from ..extensions import db
@@ -30,6 +30,7 @@ def connexion_requise(*roles):
             if roles and role not in roles:
                 flash("Vous n'avez pas accès à cette page.", "erreur")
                 return redirect(url_for("auth.accueil"))
+            g.personnel = personnel
             return vue(*args, **kwargs)
 
         return vue_protegee
@@ -66,6 +67,8 @@ def setup():
 
         if not nom or not mot_de_passe or not confirmation:
             flash("Tous les champs sont obligatoires.", "erreur")
+        elif len(nom) > 100:
+            flash("Le nom ne doit pas dépasser 100 caractères.", "erreur")
         elif len(mot_de_passe) < 8:
             flash("Le mot de passe doit contenir au moins 8 caractères.", "erreur")
         elif mot_de_passe != confirmation:
@@ -108,6 +111,7 @@ def connexion():
             session.clear()
             session["personnel_id"] = personnel.id_personnel
             session["role"] = personnel.role
+            flash(f"Bonjour {personnel.nom}, bon service !", "succes")
             return redirect(url_for("auth.accueil"))
 
     return render_template("auth/connexion.html")
