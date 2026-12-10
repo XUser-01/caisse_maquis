@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, logo with context %}
+{% block title %}{{ titre }}{% endblock %}
+{% block body %}
+<main class="auth-side" style="min-height:100vh">
+  <div class="auth-card notice">
+    {{ logo('logo-lg') }}
+    <p class="eyebrow">Erreur {{ code }}</p>
+    <h2>{{ titre }}</h2>
+    <p>{{ message }}</p>
+    <a class="btn" href="{{ url_for('auth.accueil') }}">{{ icon('arrow-left') }} Retour à l’accueil</a>
+  </div>
+</main>
+{% endblock %}

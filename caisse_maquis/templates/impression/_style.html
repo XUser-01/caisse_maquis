@@ -1,0 +1,35 @@
+<style>
+  @page { size: 80mm auto; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #e9e1d8; }
+  body { font-family: "Courier New", ui-monospace, monospace; color: #000; font-size: 12px; line-height: 1.35; }
+  .feuille { width: 80mm; margin: 24px auto; padding: 5mm 4mm 7mm; background: #fff; box-shadow: 0 10px 40px rgba(0,0,0,.18); position: relative; }
+  .feuille::after { content: ""; position: absolute; left: 0; right: 0; bottom: -8px; height: 8px;
+    background: linear-gradient(-45deg, transparent 6px, #fff 0) 0 0/10px 8px repeat-x, linear-gradient(45deg, transparent 6px, #fff 0) 0 0/10px 8px repeat-x; }
+  .c { text-align: center; }
+  .r { text-align: right; }
+  .nom { font-size: 20px; font-weight: 900; letter-spacing: 3px; font-family: Arial, sans-serif; }
+  .logo { width: 46px; height: 46px; margin: 0 auto 6px; border-radius: 50%; border: 3px solid #000; display: grid; place-items: center; font: 900 22px Arial, sans-serif; }
+  .petit { font-size: 10.5px; }
+  .gras { font-weight: 900; }
+  .sep { border: 0; border-top: 1px dashed #000; margin: 7px 0; }
+  .sep2 { border: 0; border-top: 2px solid #000; margin: 7px 0; }
+  .ligne { display: flex; justify-content: space-between; gap: 6px; }
+  .ligne span:first-child { flex: 1; }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { padding: 2px 0; vertical-align: top; }
+  th { text-align: left; font-size: 10.5px; border-bottom: 1px solid #000; }
+  .total { font-size: 18px; font-weight: 900; font-family: Arial, sans-serif; }
+  .bandeau { margin: 6px 0; padding: 4px; border: 2px solid #000; text-align: center; font-weight: 900; letter-spacing: 2px; font-family: Arial, sans-serif; }
+  .bandeau.inverse { background: #000; color: #fff; }
+  .code { height: 34px; margin: 8px auto 2px; width: 90%;
+    background: repeating-linear-gradient(90deg, #000 0 2px, #fff 2px 3px, #000 3px 4px, #fff 4px 7px, #000 7px 10px, #fff 10px 11px); }
+  .actions { width: 80mm; margin: 0 auto 30px; display: flex; gap: 8px; }
+  .actions button { flex: 1; padding: 12px; border: 0; border-radius: 10px; font: 700 14px Arial, sans-serif; cursor: pointer; background: linear-gradient(135deg, #ff9a3c, #e8412f); color: #fff; }
+  .actions button.ghost { background: #fff; color: #333; }
+  @media print {
+    html, body { background: #fff; }
+    .feuille { margin: 0; box-shadow: none; width: 100%; }
+    .feuille::after, .actions { display: none; }
+  }
+</style>

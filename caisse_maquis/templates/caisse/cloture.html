@@ -1,16 +1,67 @@
-{% extends "base.html" %}
-{% block title %}Clôture de session — VIGNERON{% endblock %}
-{% block page_class %}page-app{% endblock %}
-{% block layout %}
-  <header class="app-header"><a class="auth-brand brand-link" href="{{ url_for('caisse.index') }}"><span><span class="brand-title">VIGNERON</span><span class="brand-subtitle">Clôture de session</span></span></a><a class="button button-ghost" href="{{ url_for('auth.deconnexion') }}">Se déconnecter</a></header>
-  <div class="app-content narrow-content">
-    <div class="page-heading"><p class="eyebrow">SESSION {{ session_caisse.type_session }}</p><h1>Clôturer la caisse</h1><p class="intro">Comptez l’argent réellement disponible. Les écarts sont enregistrés, sans bloquer la clôture.</p></div>
-    {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<div class="messages">{% for categorie, message in messages %}<p class="message message-{{ categorie }}">{{ message }}</p>{% endfor %}</div>{% endif %}{% endwith %}
-    <form method="post" class="closing-form">
-      <section class="panel"><div class="panel-heading"><div><h2>Comptage final</h2><p>Le montant théorique sert de repère ; saisissez toujours votre comptage réel.</p></div></div><div class="closing-money"><label><span>Cash réel compté</span><small>Théorique : {{ cash_theorique|fcfa }}</small><input name="montant_final_cash" type="number" min="0" step="1" value="{{ cash_theorique }}" required></label><label><span>Mobile Money réel compté</span><small>Théorique : {{ om_theorique|fcfa }}</small><input name="montant_final_om" type="number" min="0" step="1" value="{{ om_theorique }}" required></label></div></section>
-      <section class="panel closing-stock"><div class="panel-heading"><div><h2>Vérification du stock restant</h2><p>Quantités actuellement disponibles après les ventes encaissées.</p></div></div><div class="stock-theory-list">{% for produit in stock_produits %}<div><strong>{{ produit.nom }}</strong><span>{{ produit.prix_actuel|fcfa }} l’unité</span><b>{{ produit.quantite_en_stock }}</b></div>{% else %}<p class="empty">Aucun produit configuré.</p>{% endfor %}</div></section>
-      {% if en_attente %}<section class="panel pending-panel"><div class="panel-heading"><div><h2>{{ en_attente|length }} ticket{{ 's' if en_attente|length > 1 }} en attente</h2><p>Ils ne seront pas encaissés par cette clôture.</p></div></div><div class="pending-list">{% for commande, total in en_attente %}<span>Ticket n° {{ commande.numero_ticket }} <strong>{{ total|fcfa }}</strong></span>{% endfor %}</div><label class="confirmation"><input type="checkbox" name="confirmer_tickets_attente"> Je confirme avoir vérifié ces tickets en attente et souhaite clôturer malgré tout.</label></section>{% endif %}
-      <div class="closing-actions"><a class="button button-ghost" href="{{ url_for('caisse.index') }}">Retour à la caisse</a><button type="submit">Clôturer la session</button></div>
-    </form>
+{% extends "layout_app.html" %}
+{% from "_ui.html" import icon, csrf, pill_session with context %}
+{% set actif = 'cloture' %}
+{% block title %}Clôture de session{% endblock %}
+{% block sous_titre %}Clôture de session{% endblock %}
+{% block page_class %}page-narrow{% endblock %}
+{% block content %}
+<div class="page-head reveal">
+  <div>
+    <p class="eyebrow">Fin de service</p>
+    <h1>Clôturer la caisse</h1>
+    <p class="intro">Comptez l’argent réellement présent dans la caisse et sur le téléphone. Le théorique sert seulement de repère : les écarts sont enregistrés, sans bloquer la clôture.</p>
   </div>
+  {{ pill_session(session_caisse.type_session) }}
+</div>
+
+<form method="post" data-loading data-count-form>
+  {{ csrf() }}
+  <section class="panel reveal" style="--i:1">
+    <div class="panel-head">
+      <div class="panel-title"><span class="panel-icon">{{ icon('wallet') }}</span><div><h2>Comptage final</h2><p>Session ouverte à {{ session_caisse.debut.strftime('%H:%M') }} · <span data-ago="{{ session_caisse.debut.isoformat() }}"></span></p></div></div>
+    </div>
+    <div class="grid-2">
+      <label class="money-card">
+        <span class="money-card-head"><span>{{ icon('cash') }} Cash réel compté</span><span class="ecart" data-etat="vide">À compter</span></span>
+        <span class="champ-montant"><input name="montant_final_cash" type="number" inputmode="numeric" min="0" step="1" required placeholder="Fond + recettes" data-attendu="{{ totaux.cash_theorique|int }}"></span>
+        <span class="ref">Théorique : <b>{{ totaux.cash_theorique|fcfa }}</b> = fond {{ session_caisse.montant_initial_cash|fcfa }} + ventes {{ totaux.cash_ventes|fcfa }}{% if totaux.avoirs_recuperes %} − avoirs {{ totaux.avoirs_recuperes|fcfa }}{% endif %}</span>
+      </label>
+      <label class="money-card">
+        <span class="money-card-head"><span>{{ icon('phone') }} Mobile Money réel</span><span class="ecart" data-etat="vide">À compter</span></span>
+        <span class="champ-montant"><input name="montant_final_om" type="number" inputmode="numeric" min="0" step="1" required placeholder="Solde affiché" data-attendu="{{ totaux.om_theorique|int }}"></span>
+        <span class="ref">Théorique : <b>{{ totaux.om_theorique|fcfa }}</b> = départ {{ session_caisse.montant_initial_om|fcfa }} + ventes {{ totaux.om_ventes|fcfa }}</span>
+      </label>
+    </div>
+  </section>
+
+  {% if en_attente %}
+  <section class="panel reveal" style="--i:2;border-color:rgba(255,197,61,.4)">
+    <div class="panel-head">
+      <div class="panel-title"><span class="panel-icon is-gold">{{ icon('alert') }}</span><div><h2>{{ en_attente|length }} ticket{{ 's' if en_attente|length > 1 }} encore en attente</h2><p>Ils ne seront pas encaissés par cette clôture.</p></div></div>
+    </div>
+    <div class="filter-chips" style="margin-bottom:14px">
+      {% for commande, total in en_attente %}<span class="pill pill-wait">N° {{ '%03d'|format(commande.numero_ticket) }} · {{ total|fcfa }}</span>{% endfor %}
+    </div>
+    <label class="switch"><input type="checkbox" name="confirmer_tickets_attente" required><span class="switch-track"></span>Je confirme avoir vérifié ces tickets et souhaite clôturer malgré tout.</label>
+  </section>
+  {% endif %}
+
+  <section class="panel reveal" style="--i:3">
+    <div class="panel-head">
+      <div class="panel-title"><span class="panel-icon">{{ icon('box') }}</span><div><h2>Stock restant déclaré</h2><p>Il sera recompté par le caissier suivant lors de la passation.</p></div></div>
+      <span class="count">{{ stock_produits|length }}</span>
+    </div>
+    <div class="stock-grid">
+      {% for produit in stock_produits %}
+        <div class="stock-card {{ 'is-empty' if produit.quantite_en_stock == 0 }}"><div class="stock-card-top"><div><strong>{{ produit.nom }}</strong><small style="display:block">{{ produit.prix_actuel|fcfa }}</small></div><span class="qty">{{ produit.quantite_en_stock }}</span></div></div>
+      {% else %}<div class="empty-state">{{ icon('box') }}<strong>Aucun produit configuré</strong></div>{% endfor %}
+    </div>
+  </section>
+
+  <div class="sticky-actions">
+    <a class="btn btn-ghost" href="{{ url_for('caisse.index') }}">{{ icon('arrow-left') }} Retour à la caisse</a>
+    <span class="summary" data-gap-summary></span>
+    <button type="submit" class="btn btn-danger btn-lg">{{ icon('power') }} Clôturer la session</button>
+  </div>
+</form>
 {% endblock %}

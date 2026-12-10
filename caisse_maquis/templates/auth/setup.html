@@ -1,16 +1,28 @@
 {% extends "base.html" %}
-{% block title %}Première configuration — VIGNERON{% endblock %}
-{% block content %}
-  <p class="eyebrow">PREMIER LANCEMENT</p>
-  <h1>Créer l’administrateur</h1>
-  <p class="intro">Ce compte gérera les caissiers, les serveuses et les produits.</p>
-  <form method="post" class="form-stack">
-    <label for="nom">Votre nom</label>
-    <input id="nom" name="nom" maxlength="100" required autofocus autocomplete="username">
-    <label for="mot_de_passe">Mot de passe</label>
-    <input id="mot_de_passe" name="mot_de_passe" type="password" minlength="8" required autocomplete="new-password">
-    <label for="confirmation">Confirmer le mot de passe</label>
-    <input id="confirmation" name="confirmation" type="password" minlength="8" required autocomplete="new-password">
-    <button type="submit">Créer l’administrateur</button>
-  </form>
+{% from "_ui.html" import icon, csrf with context %}
+{% block title %}Première configuration{% endblock %}
+{% block body %}
+<main class="auth">
+  {% include "auth/_hero.html" %}
+  <section class="auth-side">
+    <div class="auth-card">
+      <p class="eyebrow">Premier lancement</p>
+      <h2>Créer l’administrateur</h2>
+      <p class="intro">Ce compte gérera les caissiers, les serveuses et les produits. Il n’est créé qu’une seule fois.</p>
+      <form method="post" data-loading>
+        {{ csrf() }}
+        <label>Votre nom
+          <span class="champ-icone">{{ icon('user') }}<input name="nom" maxlength="100" required autofocus autocomplete="username" placeholder="Ex. Patron"></span>
+        </label>
+        <label>Mot de passe
+          <span class="champ-icone">{{ icon('lock') }}<input name="mot_de_passe" type="password" minlength="8" required autocomplete="new-password" placeholder="8 caractères minimum" data-password></span>
+        </label>
+        <label>Confirmer le mot de passe
+          <span class="champ-icone">{{ icon('shield') }}<input name="confirmation" type="password" minlength="8" required autocomplete="new-password" placeholder="Retapez le mot de passe" data-password-confirm></span>
+        </label>
+        <button type="submit" class="btn btn-lg btn-block">Créer l’administrateur {{ icon('sparkles') }}</button>
+      </form>
+    </div>
+  </section>
+</main>
 {% endblock %}

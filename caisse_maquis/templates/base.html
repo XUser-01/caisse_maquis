@@ -1,36 +1,51 @@
-<!doctype html>
-<html lang="fr">
+{% from "_ui.html" import icon with context %}<!doctype html>
+<html lang="fr" data-theme="nuit">
   <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% block title %}VIGNERON — Caisse{% endblock %}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#0e0907">
+    <title>{% block title %}Caisse{% endblock %} — {{ maquis.nom }}</title>
+    <script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ff9a3c'/%3E%3Cstop offset='1' stop-color='%23e8412f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='32' cy='32' r='30' fill='url(%23g)'/%3E%3Ctext x='32' y='43' font-family='Arial' font-weight='900' font-size='30' fill='white' text-anchor='middle'%3E{{ maquis.nom[:1] }}%3C/text%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   </head>
-  <body>
-    <main class="{% block page_class %}page-auth{% endblock %}">
-      {% block layout %}
-      <section class="auth-brand" aria-label="VIGNERON">
-        <div>
-          <p class="brand-title">VIGNERON</p>
-          <p class="brand-subtitle">Gestion simple et fiable de votre caisse</p>
+  <body class="{% block body_class %}{% endblock %}">
+    <div class="ambiance" aria-hidden="true"><span></span><span></span><span></span></div>
+
+    {% block body %}{% endblock %}
+
+    {# Notifications (messages flash) #}
+    <div class="toasts" aria-live="polite">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for categorie, message in messages %}
+          <div class="toast toast-{{ categorie }}" role="status" style="--duree: {{ '7s' if categorie == 'erreur' else '5s' }}">
+            <span class="toast-icon">{{ icon('check-circle' if categorie == 'succes' else ('alert' if categorie == 'erreur' else 'info')) }}</span>
+            <p>{{ message }}</p>
+            <button type="button" class="toast-close" aria-label="Fermer">{{ icon('x') }}</button>
+          </div>
+        {% endfor %}
+      {% endwith %}
+    </div>
+
+    {# Fenêtre de confirmation générique #}
+    <div class="modal" id="confirm-modal" hidden>
+      <div class="modal-backdrop" data-close></div>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="confirm-title" style="width:min(420px,100%)">
+        <div class="modal-head">
+          <div class="panel-title"><span class="panel-icon is-red">{{ icon('alert') }}</span><h2 id="confirm-title">Confirmer</h2></div>
         </div>
-      </section>
-      <section class="auth-card">
-        {% with messages = get_flashed_messages(with_categories=true) %}
-          {% if messages %}
-            <div class="messages">
-              {% for categorie, message in messages %}
-                <p class="message message-{{ categorie }}">{{ message }}</p>
-              {% endfor %}
-            </div>
-          {% endif %}
-        {% endwith %}
-        {% block content %}{% endblock %}
-      </section>
-      {% endblock %}
-    </main>
+        <p id="confirm-text" style="color:var(--muted)"></p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" data-close>Retour</button>
+          <button type="button" class="btn btn-danger" id="confirm-ok">Confirmer</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+    {% block scripts %}{% endblock %}
   </body>
 </html>

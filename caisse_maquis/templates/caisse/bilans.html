@@ -1,9 +1,48 @@
-{% extends "base.html" %}
-{% block title %}Bilans — VIGNERON{% endblock %}
-{% block page_class %}page-app{% endblock %}
-{% block layout %}
-  <header class="app-header"><a class="auth-brand brand-link" href="{{ url_for('caisse.index') }}"><span><span class="brand-title">VIGNERON</span><span class="brand-subtitle">Bilans</span></span></a><a class="button button-ghost" href="{{ url_for('caisse.index') }}">Retour à la caisse</a></header>
-  <div class="app-content"><div class="page-heading"><p class="eyebrow">HISTORIQUE</p><h1>Bilans des sessions</h1><p class="intro">Les 30 dernières sessions clôturées, avec les écarts cash et Mobile Money.</p></div>
-    <section class="panel table-panel"><div class="report-table"><div class="report-head"><span>Session</span><span>Cash réel / théorique</span><span>Écart cash</span><span>OM réel / théorique</span><span>Écart OM</span></div>{% for session_terminee, cash_theorique, om_theorique, ecart_cash, ecart_om in lignes %}<div class="report-row"><span><strong>{{ session_terminee.type_session }}</strong><small>{{ session_terminee.fin.strftime('%d/%m/%Y %H:%M') }}</small></span><span>{{ session_terminee.montant_final_cash|fcfa }} <small>/ {{ cash_theorique|fcfa }}</small></span><span class="{{ 'gap-ok' if ecart_cash == 0 else 'gap-bad' }}">{{ '+' if ecart_cash > 0 else '' }}{{ ecart_cash|fcfa }}</span><span>{{ session_terminee.montant_final_om|fcfa }} <small>/ {{ om_theorique|fcfa }}</small></span><span class="{{ 'gap-ok' if ecart_om == 0 else 'gap-bad' }}">{{ '+' if ecart_om > 0 else '' }}{{ ecart_om|fcfa }}</span></div>{% else %}<p class="empty">Aucune session clôturée pour le moment.</p>{% endfor %}</div></section>
+{% extends "layout_app.html" %}
+{% from "_ui.html" import icon, ecart, pill_session with context %}
+{% set actif = 'bilans' %}
+{% block title %}Bilans{% endblock %}
+{% block sous_titre %}Bilans des sessions{% endblock %}
+{% block content %}
+<div class="page-head reveal">
+  <div>
+    <p class="eyebrow">Historique</p>
+    <h1>Bilans des sessions</h1>
+    <p class="intro">Les 30 dernières sessions clôturées avec leurs écarts cash et Mobile Money. Imprimez le rapport de chaque session en un clic.</p>
   </div>
+  <a class="btn btn-ghost" href="{{ url_for('caisse.index') }}">{{ icon('arrow-left') }} {{ 'Retour à la caisse' if session_caisse else 'Prise de poste' }}</a>
+</div>
+
+{% if bilan_a_imprimer %}
+<section class="panel halo reveal" style="--i:1;margin-bottom:18px">
+  <div class="panel-head" style="margin:0;align-items:center;flex-wrap:wrap">
+    <div class="panel-title"><span class="panel-icon is-green">{{ icon('check-circle') }}</span><div><h2>Session clôturée 🎉</h2><p>Imprimez le rapport de clôture et remettez-le au patron avec les recettes.</p></div></div>
+    <button type="button" class="btn" data-print-url="{{ url_for('caisse.imprimer_session', session_id=bilan_a_imprimer, auto=1) }}">{{ icon('printer') }} Imprimer le rapport</button>
+  </div>
+</section>
+{% endif %}
+<section class="panel reveal" style="--i:2">
+  {% if lignes %}
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Session</th><th>Caissier</th><th class="num">Cash réel / théorique</th><th class="num">Écart cash</th><th class="num">OM réel / théorique</th><th class="num">Écart OM</th><th></th></tr></thead>
+      <tbody>
+        {% for s, t in lignes %}
+          <tr class="reveal" style="--i:{{ loop.index0 % 12 }}">
+            <td>{{ pill_session(s.type_session) }}<small>{{ s.fin.strftime('%d/%m/%Y') }} · {{ s.debut.strftime('%H:%M') }} → {{ s.fin.strftime('%H:%M') }}</small></td>
+            <td><strong>{{ s.caissier.nom }}</strong></td>
+            <td class="num">{{ s.montant_final_cash|fcfa }}<small>/ {{ t.cash_theorique|fcfa }}</small></td>
+            <td class="num">{{ ecart(t.ecart_cash) }}</td>
+            <td class="num">{{ s.montant_final_om|fcfa }}<small>/ {{ t.om_theorique|fcfa }}</small></td>
+            <td class="num">{{ ecart(t.ecart_om) }}</td>
+            <td class="num"><button type="button" class="btn btn-sm btn-ghost" data-print-url="{{ url_for('caisse.imprimer_session', session_id=s.id_session, auto=1) }}">{{ icon('printer') }} Rapport</button></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <div class="empty-state">{{ icon('chart') }}<strong>Aucune session clôturée</strong><span>Les bilans apparaîtront après la première clôture.</span></div>
+  {% endif %}
+</section>
 {% endblock %}

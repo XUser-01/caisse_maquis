@@ -1,33 +1,113 @@
-{% extends "base.html" %}
-{% block title %}Prise de poste — VIGNERON{% endblock %}
-{% block page_class %}page-app{% endblock %}
-{% block layout %}
-  <header class="app-header">
-    <div class="auth-brand"><span><span class="brand-title">VIGNERON</span><span class="brand-subtitle">Prise de poste</span></span></div>
-    <div class="header-actions"><a class="button button-header" href="{{ url_for('caisse.reapprovisionnement') }}">Stock</a><a class="button button-header" href="{{ url_for('caisse.bilans') }}">Bilans</a><a class="button button-ghost" href="{{ url_for('auth.deconnexion') }}">Se déconnecter</a></div>
-  </header>
-  <div class="app-content">
-    <div class="page-heading"><p class="eyebrow">OUVERTURE DE CAISSE</p><h1>Prise de poste</h1><p class="intro">Comptez ce que vous trouvez : les écarts sont conservés, sans empêcher l’ouverture.</p></div>
-    {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<div class="messages">{% for categorie, message in messages %}<p class="message message-{{ categorie }}">{{ message }}</p>{% endfor %}</div>{% endif %}{% endwith %}
-    {% if blocage %}
-      <section class="panel notice-panel"><h2>Ouverture indisponible</h2><p>{{ blocage }}</p></section>
-    {% else %}
-      <form method="post" action="{{ url_for('caisse.verifier_stock') }}" class="handover-grid">
-        <section class="panel">
-          <div class="panel-heading"><div><p class="eyebrow">SESSION DÉTERMINÉE AUTOMATIQUEMENT</p><h2>Session {{ type_session }}</h2><p>{% if precedente %}Comparez le bilan déclaré avec votre comptage physique.{% else %}Premier démarrage : saisissez le stock physique de départ.{% endif %}</p></div><span class="session-pill">{{ type_session }}</span></div>
-          <div class="money-grid">
-            <div class="money-card"><span>Fond cash de la session</span><strong>{{ fond_de_caisse|fcfa }}</strong><small>Montant fixe remis pour chaque session.</small></div>
-            <div class="money-card"><label for="cash">Cash compté</label><input id="cash" name="montant_cash_verifie" type="number" min="0" step="1" value="{{ precedente.montant_final_cash if precedente else fond_de_caisse }}" required>{% if precedente %}<small>Déclaré : {{ precedente.montant_final_cash|fcfa }}</small>{% endif %}</div>
-            <div class="money-card"><label for="om">Mobile Money compté</label><input id="om" name="montant_om_verifie" type="number" min="0" step="1" value="{{ precedente.montant_final_om if precedente else 0 }}" required>{% if precedente %}<small>Déclaré : {{ precedente.montant_final_om|fcfa }}{% if precedente.type_session == 'NUIT' %} — remis au patron, départ OM à 0 F{% else %} — reporté dans cette session{% endif %}</small>{% else %}<small>Départ OM : 0 F</small>{% endif %}</div>
-          </div>
-          {% if precedente %}<p class="hint">Le cash compté est contrôlé pour la traçabilité. Le fond initial de cette nouvelle session reste toujours {{ fond_de_caisse|fcfa }}.</p>{% endif %}
-        </section>
-        <section class="panel">
-          <div class="panel-heading"><div><h2>Comptage du stock</h2><p>La quantité comptée devient la nouvelle référence.</p></div><span class="count">{{ produits|length }}</span></div>
-          <div class="stock-list">{% for produit in produits %}<label class="stock-row"><span><strong>{{ produit.nom }}</strong><small>Déclaré : {{ produit.quantite_en_stock }}</small></span><input name="stock_{{ produit.id_produit }}" type="number" min="0" step="1" value="{{ produit.quantite_en_stock }}" required aria-label="Quantité de {{ produit.nom }}"></label>{% else %}<p class="empty">Aucun produit n’est encore configuré.</p>{% endfor %}</div>
-          <button type="submit" class="button-wide">Valider la prise de poste</button>
-        </section>
-      </form>
-    {% endif %}
+{% extends "layout_app.html" %}
+{% from "_ui.html" import icon, csrf, pill_session with context %}
+{% set actif = 'caisse' %}
+{% block title %}Prise de poste{% endblock %}
+{% block sous_titre %}Prise de poste{% endblock %}
+{% block content %}
+<div class="page-head reveal">
+  <div>
+    <p class="eyebrow">Ouverture de caisse</p>
+    <h1>Prise de poste</h1>
+    <p class="intro">Comptez ce que vous trouvez réellement. Les écarts sont conservés dans la passation, sans jamais bloquer l’ouverture.</p>
   </div>
+  {% if type_session %}{{ pill_session(type_session) }}{% endif %}
+</div>
+
+{% if blocage %}
+  <section class="panel notice reveal">
+    <span class="notice-icon">{{ icon('clock') }}</span>
+    <h2>Ouverture indisponible</h2>
+    <p>{{ blocage }}</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+      <a class="btn btn-ghost" href="{{ url_for('caisse.bilans') }}">{{ icon('chart') }} Voir les bilans</a>
+      <a class="btn btn-ghost" href="{{ url_for('caisse.reapprovisionnement') }}">{{ icon('truck') }} Réapprovisionnement</a>
+    </div>
+  </section>
+{% else %}
+  <div class="steps reveal" style="--i:1">
+    <span class="step is-done"><b>{{ icon('check') }}</b>Session {{ type_session|lower }} déterminée</span>
+    <span class="step is-current"><b>2</b>Comptage argent &amp; stock</span>
+    <span class="step"><b>3</b>Ouverture</span>
+  </div>
+
+  <form method="post" action="{{ url_for('caisse.verifier_stock') }}" data-loading data-count-form>
+    {{ csrf() }}
+    <div class="count-grid">
+      <section class="panel reveal" style="--i:2">
+        <div class="panel-head">
+          <div class="panel-title">
+            <span class="panel-icon">{{ icon('wallet') }}</span>
+            <div>
+              <h2>{% if precedente %}Vérifier la caisse reçue{% else %}Premier démarrage{% endif %}</h2>
+              <p>{% if precedente %}Bilan déclaré par <b>{{ precedente.caissier.nom }}</b> (session {{ precedente.type_session|lower }} du {{ precedente.debut.strftime('%d/%m') }}).{% else %}Aucune session précédente : saisissez le stock physique de départ.{% endif %}</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="money-cards">
+          <div class="money-card halo">
+            <div class="money-card-head"><span>{{ icon('coins') }} Fond de caisse de la session</span><span class="pill pill-ok">Fixe</span></div>
+            <div class="money-fixed">{{ fond_de_caisse|fcfa }}</div>
+            <p class="ref">Remis par le patron à chaque nouvelle session.</p>
+          </div>
+
+          <label class="money-card">
+            <span class="money-card-head"><span>{{ icon('cash') }} Cash compté</span>
+              {% if precedente %}<span class="ecart" data-ecart-for="cash" data-etat="vide">À compter</span>{% endif %}</span>
+            <span class="champ-montant"><input id="cash" name="montant_cash_verifie" type="number" inputmode="numeric" min="0" step="1"
+              {% if precedente %}data-attendu="{{ precedente.montant_final_cash|int }}" placeholder="Comptez les billets et pièces" required{% else %}value="{{ fond_de_caisse|int }}"{% endif %}></span>
+            {% if precedente %}<span class="ref">Déclaré par le sortant : <b>{{ precedente.montant_final_cash|fcfa }}</b> (fond + ventes)</span>{% endif %}
+          </label>
+
+          <label class="money-card">
+            <span class="money-card-head"><span>{{ icon('phone') }} Mobile Money compté</span>
+              {% if precedente %}<span class="ecart" data-ecart-for="om" data-etat="vide">À compter</span>{% endif %}</span>
+            <span class="champ-montant"><input id="om" name="montant_om_verifie" type="number" inputmode="numeric" min="0" step="1"
+              {% if precedente %}data-attendu="{{ precedente.montant_final_om|int }}" placeholder="Solde lu sur le téléphone" required{% else %}value="0"{% endif %}></span>
+            <span class="ref">
+              {% if precedente %}Déclaré : <b>{{ precedente.montant_final_om|fcfa }}</b>
+                {% if precedente.type_session == 'NUIT' %} — remis au patron, départ OM à <b>0 F</b>.{% else %} — reporté dans cette session.{% endif %}
+              {% else %}Départ Mobile Money : 0 F.{% endif %}
+            </span>
+          </label>
+
+          {% if precedente %}
+          <label>Observations (facultatif)
+            <textarea name="observations" maxlength="2000" placeholder="Ex. 2 bouteilles cassées, billet abîmé…"></textarea>
+          </label>
+          {% endif %}
+        </div>
+      </section>
+
+      <section class="panel reveal" style="--i:3">
+        <div class="panel-head">
+          <div class="panel-title">
+            <span class="panel-icon">{{ icon('box') }}</span>
+            <div><h2>Comptage du stock</h2><p>La quantité comptée devient la nouvelle référence.</p></div>
+          </div>
+          <span class="count">{{ produits|length }}</span>
+        </div>
+        {% if produits %}
+          <div class="champ-icone" style="margin-bottom:12px">{{ icon('search') }}<input type="search" placeholder="Filtrer les produits…" data-filter=".count-row"></div>
+          <div class="count-list">
+            {% for produit in produits %}
+              <label class="count-row" data-name="{{ produit.nom|lower }}">
+                <span><strong>{{ produit.nom }}</strong><small>{% if precedente %}Déclaré : {{ produit.quantite_en_stock }}{% else %}Stock enregistré : {{ produit.quantite_en_stock }}{% endif %}{% if not produit.actif %} · inactif{% endif %}</small></span>
+                <span class="ecart" data-etat="ok">=</span>
+                <input name="stock_{{ produit.id_produit }}" type="number" inputmode="numeric" min="0" step="1" value="{{ produit.quantite_en_stock }}" data-attendu="{{ produit.quantite_en_stock }}" data-unite="" required aria-label="Quantité de {{ produit.nom }}">
+              </label>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="empty-state">{{ icon('box') }}<strong>Aucun produit configuré</strong><span>L’administrateur doit d’abord créer le catalogue.</span></div>
+        {% endif %}
+      </section>
+    </div>
+
+    <div class="sticky-actions">
+      <div class="summary"><span data-gap-summary>Aucun écart pour l’instant</span></div>
+      <button type="submit" class="btn btn-lg">{{ icon('check-circle') }} Valider et ouvrir la session {{ type_session|lower }}</button>
+    </div>
+  </form>
+{% endif %}
 {% endblock %}
