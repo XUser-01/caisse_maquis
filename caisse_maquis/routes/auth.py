@@ -111,6 +111,9 @@ def connexion():
             session.clear()
             session["personnel_id"] = personnel.id_personnel
             session["role"] = personnel.role
+            # Session gardée même si l'application mobile est fermée (durée réglée
+            # dans la configuration) : la file hors connexion reste valable.
+            session.permanent = True
             flash(f"Bonjour {personnel.nom}, bon service !", "succes")
             return redirect(url_for("auth.accueil"))
 
