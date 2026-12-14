@@ -97,6 +97,7 @@ C'est le point le plus subtil du système : **CASH et Mobile Money suivent deux 
   Si la session qu'on vient de vérifier était de type JOUR
       → montant_initial_om de la nouvelle session = om_verifie (accumulation, continue)
   ```
+- Précision (déc. 2026) : l'accumulation ne vaut que pour une NUIT ouverte **le même jour** que la session JOUR vérifiée. Une session JOUR qui suit une autre session JOUR (pas de nuit entre les deux), ou une NUIT ouverte un autre jour, repart à 0, car le patron a récupéré le Mobile Money entre-temps.
 - Au Jour 0 (aucune session précédente) : `montant_initial_om = 0` par défaut (cas où il n'y a jamais eu de Mobile Money avant le premier lancement).
 
 ### Conséquence sur le modèle

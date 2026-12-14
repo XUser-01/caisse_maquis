@@ -11,6 +11,11 @@
       <p class="intro">Ce compte gérera les caissiers, les serveuses et les produits. Il n’est créé qu’une seule fois.</p>
       <form method="post" data-loading>
         {{ csrf() }}
+        {% if code_requis %}
+        <label>Code d’installation
+          <span class="champ-icone">{{ icon('shield') }}<input name="code_installation" type="password" required autocomplete="off" placeholder="Valeur de CODE_INSTALLATION sur le serveur"></span>
+        </label>
+        {% endif %}
         <label>Votre nom
           <span class="champ-icone">{{ icon('user') }}<input name="nom" maxlength="100" required autofocus autocomplete="username" placeholder="Ex. Patron"></span>
         </label>

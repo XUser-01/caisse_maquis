@@ -8,6 +8,53 @@ from flask import Flask, flash, g, redirect, render_template, request, session, 
 from .extensions import db, migrate
 
 
+CLES_PAR_DEFAUT = {
+    "",
+    "changez-cette-cle-avant-la-production",
+    "remplacez-cette-cle-par-une-longue-valeur-secrete",
+}
+
+
+def en_production():
+    """Render définit RENDER, Vercel définit VERCEL ; APP_ENV=production marche partout ailleurs."""
+    return (
+        bool(os.environ.get("RENDER"))
+        or bool(os.environ.get("VERCEL"))
+        or os.environ.get("APP_ENV", "").lower() == "production"
+    )
+
+
+def options_moteur():
+    """Réglages de connexion à la base.
+
+    Sur Vercel, chaque requête peut tourner dans une instance différente qui
+    s'endort ensuite : on n'y garde pas de réserve de connexions (NullPool) et
+    on désactive les requêtes préparées de psycopg, incompatibles avec le
+    « pooler » de Neon/Supabase en mode transaction.
+    """
+    options = {"pool_pre_ping": True}
+    if os.environ.get("VERCEL"):
+        from sqlalchemy.pool import NullPool
+        options = {"poolclass": NullPool, "connect_args": {"prepare_threshold": None}}
+    return options
+
+
+def cle_secrete(test_config=None):
+    if test_config and test_config.get("SECRET_KEY"):
+        return test_config["SECRET_KEY"]
+    cle = os.environ.get("SECRET_KEY", "").strip()
+    if cle not in CLES_PAR_DEFAUT:
+        return cle
+    if en_production():
+        raise RuntimeError(
+            "SECRET_KEY manquante ou laissée à sa valeur d'exemple. "
+            "Définissez une longue valeur aléatoire dans les variables d'environnement."
+        )
+    # En local seulement : clé aléatoire (les connexions sont perdues au redémarrage).
+    print("[caisse_maquis] SECRET_KEY absente : clé temporaire utilisée (développement uniquement).")
+    return secrets.token_hex(32)
+
+
 def create_app(test_config=None):
     load_dotenv()
     app = Flask(__name__, instance_relative_config=True)
@@ -19,10 +66,12 @@ def create_app(test_config=None):
         database_url = database_url.replace("postgresql://", "postgresql+psycopg://", 1)
 
     app.config.from_mapping(
-        SECRET_KEY=os.environ.get("SECRET_KEY", "changez-cette-cle-avant-la-production"),
+        SECRET_KEY=cle_secrete(test_config),
+        # Code demandé pour créer le premier administrateur (page /setup).
+        CODE_INSTALLATION=os.environ.get("CODE_INSTALLATION", "").strip(),
         SQLALCHEMY_DATABASE_URI=database_url,
         SQLALCHEMY_TRACK_MODIFICATIONS=False,
-        SQLALCHEMY_ENGINE_OPTIONS={"pool_pre_ping": True},
+        SQLALCHEMY_ENGINE_OPTIONS=options_moteur() if database_url.startswith("postgresql") else {},
         CSRF_ACTIF=True,
         PERMANENT_SESSION_LIFETIME=timedelta(hours=16),
         MAQUIS_NOM=os.environ.get("MAQUIS_NOM", "VIGNERON"),

@@ -18,7 +18,6 @@ FICHIERS_HORS_LIGNE = (
     "css/style.css",
     "js/app.js",
     "js/caisse.js",
-    "js/hors_ligne.js",
     "fonts/dmsans-latin.woff2",
     "fonts/dmsans-latin-ext.woff2",
     "fonts/sora-latin.woff2",
@@ -36,6 +35,11 @@ def version_statique():
     version = current_app.config.get("_VERSION_STATIQUE")
     if version:
         return version
+    commit = os.environ.get("VERCEL_GIT_COMMIT_SHA") or os.environ.get("RENDER_GIT_COMMIT")
+    if commit:
+        # En ligne, les fichiers statiques sont servis à part : le commit suffit.
+        current_app.config["_VERSION_STATIQUE"] = commit[:10]
+        return commit[:10]
     empreinte = hashlib.sha1()
     for nom in FICHIERS_HORS_LIGNE + ("../routes/pwa.py", "../templates/pwa/sw.js"):
         chemin = os.path.join(current_app.static_folder, nom)

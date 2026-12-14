@@ -4,6 +4,7 @@ from decimal import Decimal, InvalidOperation
 
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, session, url_for
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 
 from ..extensions import db
 from ..models import (
@@ -15,6 +16,7 @@ from .auth import connexion_requise
 
 FOND_DE_CAISSE = Decimal("22000")
 HEURE_DEBUT_NUIT = 17
+ESSAIS_NUMERO_TICKET = 5
 PLAFOND_AVOIR = Decimal("500")
 SEUIL_STOCK_BAS = 5
 MOTIFS_DEPENSE = ["Glace", "Charbon", "Gaz", "Transport", "Sachets / emballages", "Eau", "Divers"]
@@ -65,6 +67,56 @@ def situation_ouverture(reference):
     if reference.hour < HEURE_DEBUT_NUIT:
         return None, precedente, f"La session NUIT ne peut être ouverte qu’à partir de {HEURE_DEBUT_NUIT} h."
     return "NUIT", precedente, None
+
+
+def montant_initial_om_pour(type_session, precedente, om_verifie, reference):
+    """Mobile Money de départ d'une nouvelle session (cahier, section 5).
+
+    Le solde OM s'accumule seulement de la session JOUR vers la session NUIT
+    du même jour. Dans tous les autres cas (nouvelle journée, Jour 0), il
+    repart à 0 : le patron l'a récupéré.
+    """
+    if (
+        precedente is not None
+        and type_session == "NUIT"
+        and precedente.type_session == "JOUR"
+        and precedente.debut.date() == reference.date()
+    ):
+        return om_verifie
+    return Decimal("0")
+
+
+def prochain_numero_ticket(annee_iso, semaine_iso):
+    dernier = db.session.scalar(select(func.max(Commande.numero_ticket)).where(
+        Commande.annee_iso == annee_iso, Commande.semaine_iso == semaine_iso))
+    return (dernier or 0) + 1
+
+
+def enregistrer_ticket(session_id, serveuse_id, libelle, lignes, prix):
+    """Crée le ticket et ses lignes. Si deux tickets prennent le même numéro
+    au même instant (contrainte unique par semaine ISO), on recommence avec le
+    numéro suivant au lieu de planter."""
+    for essai in range(ESSAIS_NUMERO_TICKET):
+        iso = maintenant().isocalendar()
+        commande = Commande(session_id=session_id, serveuse_id=serveuse_id,
+                            annee_iso=iso.year, semaine_iso=iso.week,
+                            numero_ticket=prochain_numero_ticket(iso.year, iso.week),
+                            libelle=libelle)
+        db.session.add(commande)
+        try:
+            db.session.flush()
+            db.session.add_all([
+                LigneCommande(commande_id=commande.id_commande, produit_id=produit_id, quantite=quantite,
+                              prix_unitaire=prix[produit_id][0], prix_achat_unitaire=prix[produit_id][1])
+                for produit_id, quantite in lignes.items()
+            ])
+            db.session.commit()
+            return commande
+        except IntegrityError:
+            db.session.rollback()
+            if essai == ESSAIS_NUMERO_TICKET - 1:
+                raise
+    return None
 
 
 def quantite_saisie(produit):
@@ -271,9 +323,7 @@ def verifier_stock():
         flash("Les montants comptés doivent être des entiers positifs ou nuls.", "erreur")
         return redirect(url_for("caisse.index"))
 
-    montant_initial_om = Decimal("0")
-    if precedente is not None and precedente.type_session == "JOUR":
-        montant_initial_om = om_verifie
+    montant_initial_om = montant_initial_om_pour(type_session, precedente, om_verifie, reference)
 
     nouvelle_session = SessionCaisse(
         personnel_id=session["personnel_id"],
@@ -469,21 +519,9 @@ def creer_ticket():
             flash("Choisissez une serveuse actuellement présente (onglet Serveuses pour pointer).", "erreur")
             return retour_caisse("vente")
 
-    iso = maintenant().isocalendar()
-    dernier_numero = db.session.scalar(select(func.max(Commande.numero_ticket)).where(
-        Commande.annee_iso == iso.year, Commande.semaine_iso == iso.week)) or 0
-    commande = Commande(session_id=session_caisse.id_session, serveuse_id=serveuse_id,
-                        annee_iso=iso.year, semaine_iso=iso.week, numero_ticket=dernier_numero + 1,
-                        libelle=libelle)
-    db.session.add(commande)
-    db.session.flush()
-    db.session.add_all([
-        LigneCommande(commande_id=commande.id_commande, produit_id=produit_id, quantite=quantite,
-                      prix_unitaire=produits[produit_id].prix_actuel,
-                      prix_achat_unitaire=produits[produit_id].prix_achat)
-        for produit_id, quantite in lignes.items()
-    ])
-    db.session.commit()
+    # Prix figés au moment de la vente (lus avant tout rollback éventuel).
+    prix = {produit_id: (produit.prix_actuel, produit.prix_achat) for produit_id, produit in produits.items()}
+    commande = enregistrer_ticket(session_caisse.id_session, serveuse_id, libelle, lignes, prix)
     if request.form.get("imprimer") == "1":
         preparer_impression(commande.id_commande)
     flash(f"Ticket n° {commande.numero_ticket:03d} enregistré, en attente de paiement.", "succes")
