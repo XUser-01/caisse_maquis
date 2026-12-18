@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ticket n° {{ '%03d'|format(commande.numero_ticket) }} — {{ maquis.nom }}</title>
+  {% include "impression/_style.html" %}
+</head>
+<body>
+  <div class="feuille">
+    <div class="c">
+      <div class="logo">{{ maquis.nom[:1] }}</div>
+      <div class="nom">{{ maquis.nom }}</div>
+      <div class="petit">{{ maquis.adresse }}</div>
+      {% if maquis.telephone %}<div class="petit">Tél. {{ maquis.telephone }}</div>{% endif %}
+    </div>
+
+    {% if commande.statut_paiement == 'PAYEE' %}
+      <div class="bandeau inverse">REÇU — PAYÉ</div>
+    {% elif commande.statut_paiement == 'ANNULEE' %}
+      <div class="bandeau">*** TICKET ANNULÉ ***</div>
+    {% else %}
+      <div class="bandeau">ADDITION</div>
+    {% endif %}
+
+    <div class="ligne"><span class="gras">Ticket n° {{ '%03d'|format(commande.numero_ticket) }}</span><span>Sem. {{ commande.semaine_iso }}/{{ commande.annee_iso }}</span></div>
+    <div class="ligne"><span>{{ commande.heure_commande.strftime('%d/%m/%Y') }}</span><span>{{ commande.heure_commande.strftime('%H:%M') }}</span></div>
+    <div class="ligne"><span>Caisse : {{ commande.session_caisse.caissier.nom }}</span><span>{{ commande.session_caisse.type_session|capitalize }}</span></div>
+    <div class="ligne"><span>Servi par : {{ commande.serveuse.nom }}</span></div>
+    {% if commande.libelle %}<div class="bandeau" style="font-size:15px">{{ commande.libelle|upper }}</div>{% endif %}
+    {% if copie %}<div class="c gras petit">— DUPLICATA —</div>{% endif %}
+
+    <hr class="sep2">
+    <table>
+      <thead><tr><th>Article</th><th class="r">Qté</th><th class="r">P.U.</th><th class="r">Montant</th></tr></thead>
+      <tbody>
+        {% for ligne in commande.lignes %}
+          <tr><td>{{ ligne.produit.nom }}</td><td class="r">{{ ligne.quantite }}</td><td class="r">{{ ligne.prix_unitaire|nombre }}</td><td class="r">{{ (ligne.quantite * ligne.prix_unitaire)|nombre }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <hr class="sep">
+    <div class="ligne petit"><span>{{ nb_articles }} article{{ 's' if nb_articles > 1 }}</span></div>
+    <div class="ligne total"><span>TOTAL</span><span>{{ total|fcfa }}</span></div>
+    <hr class="sep">
+
+    {% if commande.statut_paiement == 'PAYEE' %}
+      {% if paiements.CASH %}<div class="ligne"><span>Espèces</span><span>{{ paiements.CASH|fcfa }}</span></div>{% endif %}
+      {% if paiements.MOBILE_MONEY %}<div class="ligne"><span>Mobile Money</span><span>{{ paiements.MOBILE_MONEY|fcfa }}</span></div>{% endif %}
+      {% if recu %}<div class="ligne"><span>Montant reçu</span><span>{{ recu|fcfa }}</span></div>{% endif %}
+      {% if rendu %}<div class="ligne gras"><span>Monnaie rendue</span><span>{{ rendu|fcfa }}</span></div>{% endif %}
+      {% if avoir %}
+        <hr class="sep">
+        <div class="bandeau">AVOIR : {{ avoir.montant|fcfa }}</div>
+        <div class="c petit">{% if avoir.statut == 'RECUPERE' %}Remis le {{ avoir.date_recuperation.strftime('%d/%m à %H:%M') }}{% else %}Monnaie due au client — présentez ce ticket à la caisse.{% endif %}</div>
+      {% endif %}
+    {% elif commande.statut_paiement == 'EN_ATTENTE' %}
+      <div class="c gras">À RÉGLER À LA CAISSE</div>
+      <div class="c petit">Espèces ou Mobile Money acceptés</div>
+    {% endif %}
+
+    <div class="code" aria-hidden="true"></div>
+    <div class="c petit">{{ '%04d'|format(commande.annee_iso) }}-{{ '%02d'|format(commande.semaine_iso) }}-{{ '%05d'|format(commande.numero_ticket) }}</div>
+    <hr class="sep">
+    <div class="c gras">{{ maquis.message }}</div>
+    <div class="c petit">Imprimé le {{ imprime_le.strftime('%d/%m/%Y à %H:%M') }}</div>
+  </div>
+  <div class="actions"><button type="button" onclick="window.print()">Imprimer</button><button type="button" class="ghost" onclick="history.length > 1 ? history.back() : window.close()">Retour</button></div>
+  {% if auto %}<script>window.addEventListener("load", function () { setTimeout(function () { window.focus(); window.print(); }, 250); });</script>{% endif %}
+</body>
+</html>

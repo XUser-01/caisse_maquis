@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rapport de session — {{ maquis.nom }}</title>
+  {% include "impression/_style.html" %}
+</head>
+<body>
+  {% set s = session_caisse %}
+  <div class="feuille">
+    <div class="c">
+      <div class="logo">{{ maquis.nom[:1] }}</div>
+      <div class="nom">{{ maquis.nom }}</div>
+      <div class="petit">{{ maquis.adresse }}</div>
+    </div>
+    <div class="bandeau inverse">{{ 'RAPPORT DE CLÔTURE' if s.statut == 'FERMEE' else 'RAPPORT INTERMÉDIAIRE' }}</div>
+    <div class="ligne"><span class="gras">Session {{ s.type_session }}</span><span>n° {{ s.id_session }}</span></div>
+    <div class="ligne"><span>Caissier</span><span>{{ s.caissier.nom }}</span></div>
+    <div class="ligne"><span>Ouverture</span><span>{{ s.debut.strftime('%d/%m/%Y %H:%M') }}</span></div>
+    <div class="ligne"><span>Clôture</span><span>{{ s.fin.strftime('%d/%m/%Y %H:%M') if s.fin else 'en cours' }}</span></div>
+
+    <hr class="sep2">
+    <div class="gras">VENTES</div>
+    <div class="ligne"><span>Tickets payés</span><span>{{ detail.compteurs.PAYEE }}</span></div>
+    <div class="ligne"><span>Tickets en attente</span><span>{{ detail.compteurs.EN_ATTENTE }}</span></div>
+    <div class="ligne"><span>Tickets annulés</span><span>{{ detail.compteurs.ANNULEE }}</span></div>
+    <div class="ligne total"><span>CHIFFRE</span><span>{{ detail.chiffre|fcfa }}</span></div>
+
+    <hr class="sep">
+    <div class="gras">CASH</div>
+    <div class="ligne"><span>Fond de caisse</span><span>{{ s.montant_initial_cash|fcfa }}</span></div>
+    <div class="ligne"><span>+ Ventes espèces</span><span>{{ totaux.cash_ventes|fcfa }}</span></div>
+    {% if totaux.avoirs_recuperes %}<div class="ligne"><span>− Avoirs remis</span><span>{{ totaux.avoirs_recuperes|fcfa }}</span></div>{% endif %}
+    {% if totaux.depenses %}<div class="ligne"><span>− Dépenses</span><span>{{ totaux.depenses|fcfa }}</span></div>{% endif %}
+    <div class="ligne gras"><span>= Théorique</span><span>{{ totaux.cash_theorique|fcfa }}</span></div>
+    {% if s.statut == 'FERMEE' %}
+      <div class="ligne"><span>Compté</span><span>{{ s.montant_final_cash|fcfa }}</span></div>
+      <div class="ligne gras"><span>ÉCART</span><span>{{ '+' if totaux.ecart_cash > 0 }}{{ totaux.ecart_cash|fcfa }}</span></div>
+      <div class="ligne petit"><span>À remettre au patron</span><span>{{ (s.montant_final_cash - s.montant_initial_cash)|fcfa }}</span></div>
+    {% endif %}
+
+    <hr class="sep">
+    <div class="gras">MOBILE MONEY</div>
+    <div class="ligne"><span>Solde de départ</span><span>{{ s.montant_initial_om|fcfa }}</span></div>
+    <div class="ligne"><span>+ Ventes OM</span><span>{{ totaux.om_ventes|fcfa }}</span></div>
+    <div class="ligne gras"><span>= Théorique</span><span>{{ totaux.om_theorique|fcfa }}</span></div>
+    {% if s.statut == 'FERMEE' %}
+      <div class="ligne"><span>Constaté</span><span>{{ s.montant_final_om|fcfa }}</span></div>
+      <div class="ligne gras"><span>ÉCART</span><span>{{ '+' if totaux.ecart_om > 0 }}{{ totaux.ecart_om|fcfa }}</span></div>
+    {% endif %}
+
+    {% if detail.ventes_produits %}
+      <hr class="sep">
+      <table>
+        <thead><tr><th>Produit vendu</th><th class="r">Qté</th><th class="r">Montant</th></tr></thead>
+        <tbody>{% for nom, v in detail.ventes_produits %}<tr><td>{{ nom }}</td><td class="r">{{ v.quantite }}</td><td class="r">{{ v.montant|nombre }}</td></tr>{% endfor %}</tbody>
+      </table>
+    {% endif %}
+
+    {% if detail.depenses %}
+      <hr class="sep">
+      <table>
+        <thead><tr><th>Dépense</th><th class="r">Heure</th><th class="r">Montant</th></tr></thead>
+        <tbody>{% for d in detail.depenses %}<tr><td>{{ d.motif }}</td><td class="r">{{ d.date_heure.strftime('%H:%M') }}</td><td class="r">{{ d.montant|nombre }}</td></tr>{% endfor %}</tbody>
+      </table>
+    {% endif %}
+
+    {% if detail.pertes %}
+      <hr class="sep">
+      <table>
+        <thead><tr><th>Perte de stock</th><th class="r">Qté</th></tr></thead>
+        <tbody>{% for p in detail.pertes %}<tr><td>{{ p.produit.nom }} ({{ p.motif }})</td><td class="r">{{ p.quantite }}</td></tr>{% endfor %}</tbody>
+      </table>
+    {% endif %}
+
+    {% if imprime_par.role == 'ADMIN' %}
+      <hr class="sep">
+      <div class="ligne"><span>Coût d’achat estimé</span><span>{{ detail.cout|fcfa }}</span></div>
+      <div class="ligne gras"><span>Marge brute estimée</span><span>{{ detail.benefice|fcfa }}</span></div>
+    {% endif %}
+
+    {% if s.type_session == 'NUIT' and detail.par_serveuse %}
+      <hr class="sep">
+      <table>
+        <thead><tr><th>Serveuse</th><th class="r">Tickets</th><th class="r">Montant</th></tr></thead>
+        <tbody>{% for nom, v in detail.par_serveuse %}<tr><td>{{ nom }}</td><td class="r">{{ v.tickets }}</td><td class="r">{{ v.montant|nombre }}</td></tr>{% endfor %}</tbody>
+      </table>
+    {% endif %}
+
+    <hr class="sep2">
+    <div class="ligne petit" style="margin-top:18px"><span>Signature caissier</span><span>Signature patron</span></div>
+    <div class="ligne" style="margin-top:22px"><span>…………………</span><span>…………………</span></div>
+    <hr class="sep">
+    <div class="c petit">Imprimé le {{ imprime_le.strftime('%d/%m/%Y à %H:%M') }} par {{ imprime_par.nom }}</div>
+  </div>
+  <div class="actions"><button type="button" onclick="window.print()">Imprimer</button><button type="button" class="ghost" onclick="history.length > 1 ? history.back() : window.close()">Retour</button></div>
+  {% if auto %}<script>window.addEventListener("load", function () { setTimeout(function () { window.focus(); window.print(); }, 250); });</script>{% endif %}
+</body>
+</html>

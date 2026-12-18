@@ -1,14 +1,27 @@
 {% extends "base.html" %}
-{% block title %}Connexion — VIGNERON{% endblock %}
-{% block content %}
-  <p class="eyebrow">ACCÈS CAISSE</p>
-  <h1>Bienvenue</h1>
-  <p class="intro">Connectez-vous pour prendre votre poste.</p>
-  <form method="post" class="form-stack">
-    <label for="nom">Nom</label>
-    <input id="nom" name="nom" maxlength="100" required autofocus autocomplete="username">
-    <label for="mot_de_passe">Mot de passe</label>
-    <input id="mot_de_passe" name="mot_de_passe" type="password" required autocomplete="current-password">
-    <button type="submit">Se connecter</button>
-  </form>
+{% from "_ui.html" import icon, csrf with context %}
+{% block title %}Connexion{% endblock %}
+{% block body %}
+<main class="auth">
+  {% include "auth/_hero.html" %}
+  <section class="auth-side">
+    <div class="auth-card">
+      <p class="eyebrow">Accès caisse</p>
+      <h2>Bienvenue 👋</h2>
+      <p class="intro">Connectez-vous pour prendre votre poste.</p>
+      <form method="post" data-loading>
+        {{ csrf() }}
+        <label>Nom
+          <span class="champ-icone">{{ icon('user') }}<input name="nom" maxlength="100" required autofocus autocomplete="username" placeholder="Votre nom"></span>
+        </label>
+        <label>Mot de passe
+          <span class="champ-icone" style="position:relative">{{ icon('lock') }}<input name="mot_de_passe" type="password" required autocomplete="current-password" placeholder="••••••••" data-password>
+            <button type="button" class="password-toggle" data-password-toggle aria-label="Afficher le mot de passe">{{ icon('eye') }}</button></span>
+        </label>
+        <button type="submit" class="btn btn-lg btn-block">Se connecter {{ icon('arrow-right') }}</button>
+      </form>
+      <p class="auth-footer">© {{ annee_courante }} {{ maquis.nom }} · Caisse maquis</p>
+    </div>
+  </section>
+</main>
 {% endblock %}

@@ -4,3 +4,10 @@ __pycache__/
 .pytest_cache/
 instance/
 venv/
+.venv/
+.idea/
+*.db
+apercu/
+public/
+.vercel/
+sauvegardes/
