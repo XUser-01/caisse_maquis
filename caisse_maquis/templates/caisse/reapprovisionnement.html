@@ -1,10 +1,102 @@
-{% extends "base.html" %}
-{% block title %}Réapprovisionnement — VIGNERON{% endblock %}
-{% block page_class %}page-app{% endblock %}
-{% block layout %}
-  <header class="app-header"><a class="auth-brand brand-link" href="{{ url_for('caisse.index') }}"><span><span class="brand-title">VIGNERON</span><span class="brand-subtitle">Réapprovisionnement</span></span></a><a class="button button-ghost" href="{{ url_for('caisse.index') }}">Retour à la caisse</a></header>
-  <div class="app-content narrow-content"><div class="page-heading"><p class="eyebrow">STOCK</p><h1>Réapprovisionnement</h1><p class="intro">Enregistrez chaque réception pour mettre à jour le stock et garder son historique.</p></div>{% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<div class="messages">{% for categorie, message in messages %}<p class="message message-{{ categorie }}">{{ message }}</p>{% endfor %}</div>{% endif %}{% endwith %}
-    <section class="panel"><form method="post" class="reappro-form"><label>Produit<select name="produit_id" required><option value="">Choisir un produit</option>{% for produit in produits %}<option value="{{ produit.id_produit }}">{{ produit.nom }} — stock actuel {{ produit.quantite_en_stock }}</option>{% endfor %}</select></label><label>Quantité reçue<input name="quantite" type="number" min="1" step="1" required></label><button type="submit">Ajouter au stock</button></form></section>
-    <section class="panel history-panel"><div class="panel-heading"><div><h2>Dernières réceptions</h2><p>Les 20 derniers mouvements enregistrés.</p></div></div><div class="history-list">{% for entree in historiques %}<div><span><strong>{{ entree.produit.nom }}</strong> · +{{ entree.quantite_ajoutee }}</span><small>Reçu par {{ entree.receptionne_par.nom }} · {{ entree.date_heure.strftime('%d/%m/%Y %H:%M') }}</small></div>{% else %}<p class="empty">Aucun réapprovisionnement enregistré.</p>{% endfor %}</div></section>
+{% extends "layout_app.html" %}
+{% from "_ui.html" import icon, csrf with context %}
+{% set actif = 'stock' %}
+{% block title %}Stock{% endblock %}
+{% block sous_titre %}Stock : réceptions &amp; pertes{% endblock %}
+{% block content %}
+<div class="page-head reveal">
+  <div>
+    <p class="eyebrow">Stock</p>
+    <h1>Réceptions &amp; pertes</h1>
+    <p class="intro">Enregistrez chaque livraison reçue et chaque bouteille cassée ou offerte : le stock reste juste et tout est tracé.</p>
   </div>
+  <a class="btn btn-ghost" href="{{ url_for('caisse.index') }}">{{ icon('arrow-left') }} {{ 'Retour à la caisse' if session_caisse else 'Prise de poste' }}</a>
+</div>
+
+<div class="grid-3">
+  <div class="stack">
+    <section class="panel halo reveal" style="--i:1">
+      <div class="panel-head"><div class="panel-title"><span class="panel-icon">{{ icon('truck') }}</span><div><h2>Nouvelle réception</h2><p>Choisissez le produit puis la quantité livrée.</p></div></div></div>
+      <form method="post" class="form-grid" data-loading>
+        {{ csrf() }}
+        <div class="form-row">
+          <label>Produit
+            <select name="produit_id" required data-reappro-select>
+              <option value="">Choisir un produit</option>
+              {% for produit in produits %}<option value="{{ produit.id_produit }}" data-stock="{{ produit.quantite_en_stock }}" {{ 'selected' if produit_choisi == produit.id_produit }}>{{ produit.nom }} — stock {{ produit.quantite_en_stock }}{% if not produit.actif %} (inactif){% endif %}</option>{% endfor %}
+            </select>
+          </label>
+          <label>Quantité reçue
+            <input name="quantite" type="number" inputmode="numeric" min="1" max="100000" step="1" required placeholder="Ex. 24" data-reappro-qty>
+          </label>
+        </div>
+        <div class="quick-amounts" style="margin-top:0">
+          {% for n in [6, 12, 15, 20, 24, 48] %}<button type="button" data-set-qty="{{ n }}">{{ n }}</button>{% endfor %}
+        </div>
+        <p class="hint" data-reappro-preview>Sélectionnez un produit pour voir le nouveau stock.</p>
+        <button type="submit" class="btn btn-lg">{{ icon('plus') }} Ajouter au stock</button>
+      </form>
+    </section>
+
+    <section class="panel reveal" style="--i:2" id="pertes">
+      <div class="panel-head"><div class="panel-title"><span class="panel-icon is-red">{{ icon('alert') }}</span><div><h2>Déclarer une perte</h2><p>Casse, produit périmé, offert… Le stock est diminué sans vente.</p></div></div></div>
+      <form method="post" action="{{ url_for('caisse.declarer_perte') }}" class="form-grid" data-loading>
+        {{ csrf() }}
+        <div class="form-row">
+          <label>Produit
+            <select name="produit_id" required>
+              <option value="">Choisir un produit</option>
+              {% for produit in produits if produit.quantite_en_stock > 0 %}<option value="{{ produit.id_produit }}">{{ produit.nom }} — stock {{ produit.quantite_en_stock }}</option>{% endfor %}
+            </select>
+          </label>
+          <label>Quantité perdue<input name="quantite" type="number" inputmode="numeric" min="1" step="1" value="1" required></label>
+        </div>
+        <div class="quick-amounts" style="margin:0">{% for motif in motifs_perte %}<button type="button" data-set-motif="{{ motif }}">{{ motif }}</button>{% endfor %}</div>
+        <label>Motif<input name="motif" maxlength="120" required placeholder="Ex. Bouteille cassée au service" data-motif></label>
+        <button type="submit" class="btn btn-danger">{{ icon('minus') }} Retirer du stock</button>
+      </form>
+      {% if pertes %}
+      <div class="list" style="margin-top:16px">
+        {% for perte in pertes %}
+          <div class="list-row">
+            <span class="panel-icon is-red">{{ icon('minus') }}</span>
+            <span class="grow"><strong>{{ perte.produit.nom }} · {{ perte.motif }}</strong><small>{{ perte.declaree_par.nom }} · {{ perte.date_heure.strftime('%d/%m/%Y %H:%M') }}</small></span>
+            <span class="pill pill-bad">−{{ perte.quantite }}</span>
+          </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </section>
+
+    <section class="panel reveal" style="--i:3">
+      <div class="panel-head"><div class="panel-title"><span class="panel-icon">{{ icon('clock') }}</span><div><h2>Dernières réceptions</h2><p>Les 20 derniers mouvements.</p></div></div></div>
+      <div class="list">
+        {% for entree in historiques %}
+          <div class="list-row">
+            <span class="panel-icon is-green">{{ icon('plus') }}</span>
+            <span class="grow"><strong>{{ entree.produit.nom }}</strong><small>Reçu par {{ entree.receptionne_par.nom }} · {{ entree.date_heure.strftime('%d/%m/%Y %H:%M') }}</small></span>
+            <span class="pill pill-ok">+{{ entree.quantite_ajoutee }}</span>
+          </div>
+        {% else %}
+          <div class="empty-state">{{ icon('truck') }}<strong>Aucun réapprovisionnement</strong><span>Les livraisons enregistrées apparaîtront ici.</span></div>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+
+  <section class="panel reveal" style="--i:3">
+    <div class="panel-head"><div class="panel-title"><span class="panel-icon is-gold">{{ icon('alert') }}</span><div><h2>À surveiller</h2><p>Produits actifs à {{ seuil_stock_bas }} unités ou moins.</p></div></div></div>
+    <div class="list">
+      {% for produit in produits if produit.actif and produit.quantite_en_stock <= seuil_stock_bas %}
+        <a class="list-row" style="text-decoration:none" href="{{ url_for('caisse.reapprovisionnement', produit=produit.id_produit) }}">
+          <span class="product-initial">{{ produit.nom[:1]|upper }}</span>
+          <span class="grow"><strong>{{ produit.nom }}</strong><small>{{ 'Rupture !' if produit.quantite_en_stock == 0 else 'Stock bas' }}</small></span>
+          <span class="pill {{ 'pill-bad' if produit.quantite_en_stock == 0 else 'pill-wait' }} pill-live">{{ produit.quantite_en_stock }}</span>
+        </a>
+      {% else %}
+        <div class="empty-state">{{ icon('check-circle') }}<strong>Tout va bien</strong><span>Aucun produit en stock bas.</span></div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
 {% endblock %}

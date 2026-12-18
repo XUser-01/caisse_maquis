@@ -1,52 +1,276 @@
-{% extends "base.html" %}
-{% block title %}Administration — VIGNERON{% endblock %}
-{% block page_class %}page-app{% endblock %}
-{% block layout %}
-  <header class="app-header">
-    <a class="auth-brand brand-link" href="{{ url_for('admin.index') }}">
-      <span><span class="brand-title">VIGNERON</span><span class="brand-subtitle">Administration</span></span>
-    </a>
-    <a class="button button-ghost" href="{{ url_for('auth.deconnexion') }}">Se déconnecter</a>
-  </header>
-  <div class="app-content">
-    <div class="page-heading"><p class="eyebrow">CONFIGURATION</p><h1>Administration</h1><p class="intro">Gérez le personnel et le catalogue avant l’ouverture de caisse.</p></div>
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% if messages %}<div class="messages">{% for categorie, message in messages %}<p class="message message-{{ categorie }}">{{ message }}</p>{% endfor %}</div>{% endif %}
-    {% endwith %}
-    <section class="admin-dashboard" id="tableau-de-bord">
-      <div class="dashboard-card dashboard-card-main"><span>Valeur actuelle du stock</span><strong>{{ valeur_stock|fcfa }}</strong><small>Quantités restantes × prix de vente actuels</small></div>
-      <div class="dashboard-card"><span>Unités en stock</span><strong>{{ unites_stock }}</strong><small>Toutes références confondues</small></div>
-      <div class="dashboard-card"><span>Produits actifs</span><strong>{{ produits_actifs }}</strong><small>Sur {{ produits|length }} produits configurés</small></div>
-      <div class="dashboard-card"><span>Caissiers actifs</span><strong>{{ caissiers|selectattr('actif')|list|length }}</strong><small>Sur {{ caissiers|length }} comptes caissiers</small></div>
-    </section>
-    <section class="panel stock-overview" id="stock">
-      <div class="panel-heading"><div><p class="eyebrow">STOCK EN DIRECT</p><h2>Quantités restantes</h2><p>Valeur calculée au prix de vente actuel.</p></div></div>
-      <div class="stock-overview-list">{% for produit in produits %}<div><span><strong>{{ produit.nom }}</strong><small>{{ 'Actif' if produit.actif else 'Inactif' }} · {{ produit.prix_actuel|fcfa }} l’unité</small></span><b>{{ produit.quantite_en_stock }}</b><em>{{ (produit.quantite_en_stock * produit.prix_actuel)|fcfa }}</em></div>{% else %}<p class="empty">Aucun produit configuré.</p>{% endfor %}</div>
-    </section>
-    <section class="panel admin-bilans" id="bilans">
-      <div class="panel-heading"><div><p class="eyebrow">TOUS LES CAISSIERS</p><h2>Bilans des sessions clôturées</h2><p>Les 30 dernières sessions et leurs écarts.</p></div></div>
-      <div class="admin-report"><div class="admin-report-head"><span>Caissier / session</span><span>Cash réel / théorique</span><span>Écart cash</span><span>OM réel / théorique</span><span>Écart OM</span></div>{% for session_terminee, cash_theorique, om_theorique, ecart_cash, ecart_om in bilans %}<div class="admin-report-row"><span><strong>{{ session_terminee.caissier.nom }}</strong><small>{{ session_terminee.type_session }} · {{ session_terminee.fin.strftime('%d/%m/%Y %H:%M') }}</small></span><span>{{ session_terminee.montant_final_cash|fcfa }} <small>/ {{ cash_theorique|fcfa }}</small></span><span class="{{ 'gap-ok' if ecart_cash == 0 else 'gap-bad' }}">{{ '+' if ecart_cash > 0 else '' }}{{ ecart_cash|fcfa }}</span><span>{{ session_terminee.montant_final_om|fcfa }} <small>/ {{ om_theorique|fcfa }}</small></span><span class="{{ 'gap-ok' if ecart_om == 0 else 'gap-bad' }}">{{ '+' if ecart_om > 0 else '' }}{{ ecart_om|fcfa }}</span></div>{% else %}<p class="empty">Aucune session clôturée pour le moment.</p>{% endfor %}</div>
-    </section>
-    <div class="admin-grid">
-      <section id="caissiers" class="panel">
-        <div class="panel-heading"><div><h2>Caissiers</h2><p>Seuls eux peuvent ouvrir une session de caisse.</p></div><span class="count">{{ caissiers|length }}</span></div>
-        <form method="post" action="{{ url_for('admin.creer_caissier') }}" class="inline-form">
-          <input name="nom" maxlength="100" placeholder="Nom du caissier" required>
-          <input name="mot_de_passe" type="password" minlength="8" placeholder="Mot de passe (8 caractères)" required>
-          <button type="submit">Créer</button>
-        </form>
-        <div class="list">{% for caissier in caissiers %}<div class="list-row"><span class="avatar">{{ caissier.nom[:1]|upper }}</span><span class="list-name">{{ caissier.nom }}</span><span class="status {{ 'status-active' if caissier.actif else 'status-inactive' }}">{{ 'Actif' if caissier.actif else 'Inactif' }}</span><form method="post" action="{{ url_for('admin.basculer_caissier', personnel_id=caissier.id_personnel) }}"><button class="button-small button-ghost" type="submit">{{ 'Désactiver' if caissier.actif else 'Activer' }}</button></form></div>{% else %}<p class="empty">Aucun caissier pour le moment.</p>{% endfor %}</div>
-      </section>
-      <section id="serveuses" class="panel">
-        <div class="panel-heading"><div><h2>Serveuses</h2><p>Elles n’ont ni compte ni mot de passe.</p></div><span class="count">{{ serveuses|length }}</span></div>
-        <form method="post" action="{{ url_for('admin.creer_serveuse') }}" class="inline-form compact"><input name="nom" maxlength="100" placeholder="Nom de la serveuse" required><button type="submit">Ajouter</button></form>
-        <div class="list">{% for serveuse in serveuses %}<div class="list-row"><span class="avatar avatar-soft">{{ serveuse.nom[:1]|upper }}</span><span class="list-name">{{ serveuse.nom }}</span><span class="status {{ 'status-active' if serveuse.actif else 'status-inactive' }}">{{ 'Active' if serveuse.actif else 'Inactive' }}</span><form method="post" action="{{ url_for('admin.basculer_serveuse', personnel_id=serveuse.id_personnel) }}"><button class="button-small button-ghost" type="submit">{{ 'Désactiver' if serveuse.actif else 'Activer' }}</button></form></div>{% else %}<p class="empty">Aucune serveuse enregistrée.</p>{% endfor %}</div>
-      </section>
-      <section id="produits" class="panel panel-wide">
-        <div class="panel-heading"><div><h2>Produits</h2><p>Le stock est renseigné lors de la prise de poste ou d’un réapprovisionnement.</p></div><span class="count">{{ produits|length }}</span></div>
-        <form method="post" action="{{ url_for('admin.creer_produit') }}" class="inline-form product-form"><input name="nom" maxlength="100" placeholder="Nom du produit" required><input name="prix" type="number" min="0" step="1" placeholder="Prix en F CFA" required><button type="submit">Ajouter le produit</button></form>
-        <div class="product-list">{% for produit in produits %}<form method="post" action="{{ url_for('admin.modifier_produit', produit_id=produit.id_produit) }}" class="product-row"><input name="nom" value="{{ produit.nom }}" maxlength="100" aria-label="Nom"><input name="prix" type="number" min="0" step="1" value="{{ produit.prix_actuel }}" aria-label="Prix"><label class="toggle"><input type="checkbox" name="actif" {% if produit.actif %}checked{% endif %}><span></span>Actif</label><button class="button-small" type="submit">Enregistrer</button></form>{% else %}<p class="empty">Ajoutez les boissons et plats proposés par le maquis.</p>{% endfor %}</div>
-      </section>
+{% extends "layout_app.html" %}
+{% from "_ui.html" import icon, csrf, ecart, pill_session with context %}
+{% set actif = 'tableau' %}
+{% block title %}Administration{% endblock %}
+{% block content %}
+<div class="page-head reveal" id="tableau">
+  <div>
+    <p class="eyebrow">Tableau de bord</p>
+    <h1>Bonjour {{ personnel_connecte.nom }} 👋</h1>
+    <p class="intro">Vue d’ensemble du maquis : ventes, stock, équipe et bilans des caissiers.</p>
+  </div>
+  {% if session_en_cours %}
+    <span class="pill pill-ok pill-live">Session {{ session_en_cours.type_session|lower }} en cours · {{ session_en_cours.caissier.nom }}</span>
+  {% else %}
+    <span class="pill pill-muted">Aucune session ouverte</span>
+  {% endif %}
+</div>
+
+<section class="metrics">
+  <article class="metric metric-feature reveal" style="--i:0">
+    <div class="metric-top"><span>Ventes aujourd’hui</span><span class="metric-icon">{{ icon('trend') }}</span></div>
+    <strong data-countup="{{ stats.aujourd_hui|int }}">{{ stats.aujourd_hui|fcfa }}</strong>
+    <small>{{ stats.tickets_aujourd_hui }} ticket{{ 's' if stats.tickets_aujourd_hui > 1 }} · marge estimée {{ stats.benefice_aujourd_hui|fcfa }}</small>
+  </article>
+  <article class="metric reveal" style="--i:1">
+    <div class="metric-top"><span>Ventes sur 7 jours</span><span class="metric-icon">{{ icon('chart') }}</span></div>
+    <strong data-countup="{{ stats.semaine|int }}">{{ stats.semaine|fcfa }}</strong>
+    <small>Tickets payés uniquement</small>
+  </article>
+  <article class="metric is-green reveal" style="--i:2">
+    <div class="metric-top"><span>Valeur du stock</span><span class="metric-icon">{{ icon('box') }}</span></div>
+    <strong data-countup="{{ valeur_stock|int }}">{{ valeur_stock|fcfa }}</strong>
+    <small>{{ unites_stock|nombre }} unités · {{ produits_actifs }}/{{ produits|length }} produits actifs</small>
+  </article>
+  <article class="metric {{ 'is-red' if stock_bas else 'is-gold' }} reveal" style="--i:3">
+    <div class="metric-top"><span>Stock bas</span><span class="metric-icon">{{ icon('alert') }}</span></div>
+    <strong data-countup="{{ stock_bas|length }}">{{ stock_bas|length }}</strong>
+    <small>{% if stock_bas %}{{ stock_bas|map(attribute='nom')|join(', ')|truncate(42) }}{% else %}Aucun produit sous {{ seuil_stock_bas }} unités{% endif %}</small>
+  </article>
+</section>
+
+<div class="grid-3">
+  <section class="panel reveal" style="--i:4">
+    <div class="panel-head">
+      <div class="panel-title"><span class="panel-icon">{{ icon('chart') }}</span><div><h2>Chiffre d’affaires des 7 derniers jours</h2><p>Montant des tickets encaissés par jour.</p></div></div>
+    </div>
+    <div class="chart">
+      {% for jour in stats.jours %}
+        <div class="chart-col" title="{{ jour.date }} · {{ jour.montant|fcfa }} · {{ jour.tickets }} tickets">
+          <div class="chart-bar-wrap"><div class="chart-bar" style="height:{{ [jour.hauteur, 2]|max }}%;--i:{{ loop.index0 }}"><span>{{ (jour.montant / 1000)|round(1) if jour.montant >= 1000 else jour.montant|int }}{{ 'k' if jour.montant >= 1000 }}</span></div></div>
+          <small>{{ jour.libelle }}</small>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+  <section class="panel reveal" style="--i:5">
+    <div class="panel-head"><div class="panel-title"><span class="panel-icon is-gold">{{ icon('sparkles') }}</span><div><h2>Top produits</h2><p>Sur 7 jours.</p></div></div></div>
+    <div class="bar-list">
+      {% for nom, v in stats.top %}
+        <div class="bar-item">
+          <div class="bar-item-top"><span>{{ nom }} <small>× {{ v.quantite }}</small></span><span>{{ v.montant|fcfa }}</span></div>
+          <div class="bar-track"><i style="width:{{ (v.montant * 100 / stats.top_max)|round|int }}%;--i:{{ loop.index0 }}"></i></div>
+        </div>
+      {% else %}
+        <div class="empty-state">{{ icon('chart') }}<strong>Pas encore de ventes</strong></div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+
+{% if session_en_cours %}
+<section class="panel halo reveal" style="margin-top:18px">
+  <div class="panel-head" style="margin:0;flex-wrap:wrap;align-items:center">
+    <div class="panel-title"><span class="panel-icon is-green">{{ icon('store') }}</span>
+      <div><h2>Session en cours · {{ session_en_cours.caissier.nom }}</h2><p>Ouverte à {{ session_en_cours.debut.strftime('%H:%M') }} le {{ session_en_cours.debut.strftime('%d/%m') }} · <span data-ago="{{ session_en_cours.debut.isoformat() }}"></span></p></div></div>
+    <div class="filter-chips">
+      <span class="pill pill-ok">{{ icon('cash') }} Cash théorique {{ totaux_en_cours.cash_theorique|fcfa }}</span>
+      <span class="pill pill-nuit">{{ icon('phone') }} OM théorique {{ totaux_en_cours.om_theorique|fcfa }}</span>
+      {{ pill_session(session_en_cours.type_session) }}
+      <button type="button" class="btn btn-sm btn-soft-danger" data-open-modal="#force-modal">{{ icon('power') }} Clôturer d’office</button>
     </div>
   </div>
+</section>
+{% endif %}
+
+{% if passations_ecart %}
+<section class="panel reveal" style="margin-top:18px">
+  <div class="panel-head">
+    <div class="panel-title"><span class="panel-icon is-gold">{{ icon('handshake') }}</span><div><h2>Passations avec écarts</h2><p>Différences entre ce que le sortant a déclaré et ce que l’entrant a compté.</p></div></div>
+    <span class="count">{{ passations_ecart|length }}</span>
+  </div>
+  <div class="list">
+    {% for p in passations_ecart %}
+      <details class="list-row" style="display:block">
+        <summary style="display:flex;align-items:center;gap:12px;cursor:pointer;list-style:none">
+          <span class="panel-icon is-gold">{{ icon('alert') }}</span>
+          <span class="grow"><strong>{{ p.personnel_sortant.nom }} → {{ p.personnel_entrant.nom }}</strong><small>{{ p.date_heure.strftime('%d/%m/%Y %H:%M') }}</small></span>
+          <span class="pill pill-wait">Voir le détail</span>
+        </summary>
+        <div style="margin-top:12px;display:grid;gap:6px;font-size:.88rem">
+          {% for c in p.caisses if c.montant_declare != c.montant_verifie %}
+            <div style="display:flex;justify-content:space-between"><span>{{ 'Cash' if c.mode_paiement == 'CASH' else 'Mobile Money' }} : déclaré {{ c.montant_declare|fcfa }}, compté {{ c.montant_verifie|fcfa }}</span>{{ ecart(c.montant_verifie - c.montant_declare) }}</div>
+          {% endfor %}
+          {% for st in p.stocks if st.quantite_declaree != st.quantite_verifiee %}
+            <div style="display:flex;justify-content:space-between"><span>{{ st.produit.nom }} : déclaré {{ st.quantite_declaree }}, compté {{ st.quantite_verifiee }}</span><span class="{{ 'gap-plus' if st.quantite_verifiee > st.quantite_declaree else 'gap-bad' }}">{{ '+' if st.quantite_verifiee > st.quantite_declaree }}{{ st.quantite_verifiee - st.quantite_declaree }}</span></div>
+          {% endfor %}
+          {% if p.observations %}<p class="hint">« {{ p.observations }} »</p>{% endif %}
+        </div>
+      </details>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{# ------------------------------------------------------------- PRODUITS #}
+<section class="panel reveal" id="produits" style="margin-top:18px">
+  <div class="panel-head">
+    <div class="panel-title"><span class="panel-icon">{{ icon('box') }}</span><div><h2>Produits</h2><p>Le stock se renseigne à la prise de poste ou au réapprovisionnement. Un prix modifié ne change pas les tickets passés.</p></div></div>
+    <span class="count">{{ produits|length }}</span>
+  </div>
+  {% if sans_prix_achat %}<p class="hint" style="margin:-6px 0 14px">{{ icon('info') }} {{ sans_prix_achat }} produit{{ 's' if sans_prix_achat > 1 }} actif{{ 's' if sans_prix_achat > 1 }} sans prix d’achat : renseignez-le pour obtenir une marge exacte.</p>{% endif %}
+  <datalist id="categories-produits">{% for cat in categories %}<option value="{{ cat }}">{% endfor %}{% for cat in ['Bières', 'Sucreries', 'Eaux', 'Vins & liqueurs', 'Grillades', 'Plats', 'Cigarettes'] if cat not in categories %}<option value="{{ cat }}">{% endfor %}</datalist>
+  <form method="post" action="{{ url_for('admin.creer_produit') }}" class="form-row" style="margin-bottom:16px" data-loading>
+    {{ csrf() }}
+    <label>Nouveau produit<input name="nom" maxlength="100" placeholder="Ex. Brakina 65 cl" required></label>
+    <label>Catégorie<input name="categorie" maxlength="50" list="categories-produits" placeholder="Ex. Bières"></label>
+    <label>Prix d’achat<span class="champ-montant"><input name="prix_achat" type="number" inputmode="numeric" min="0" step="1" placeholder="Facultatif"></span></label>
+    <label>Prix de vente<span class="champ-montant"><input name="prix" type="number" inputmode="numeric" min="0" step="1" placeholder="Ex. 700" required></span></label>
+    <button type="submit" class="btn">{{ icon('plus') }} Ajouter le produit</button>
+  </form>
+  {% if produits %}
+    <div class="champ-icone" style="margin-bottom:12px">{{ icon('search') }}<input type="search" placeholder="Filtrer les produits…" data-filter=".product-edit"></div>
+  {% endif %}
+  <div class="list">
+    {% for produit in produits %}
+      <form method="post" action="{{ url_for('admin.modifier_produit', produit_id=produit.id_produit) }}" class="product-edit {{ 'is-off' if not produit.actif }}" data-name="{{ produit.nom|lower }}" data-loading>
+        {{ csrf() }}
+        <span class="product-initial">{{ produit.nom[:1]|upper }}</span>
+        <input name="nom" value="{{ produit.nom }}" maxlength="100" aria-label="Nom" required>
+        <input name="categorie" value="{{ produit.categorie or '' }}" maxlength="50" list="categories-produits" placeholder="Catégorie" aria-label="Catégorie">
+        <span class="champ-montant" title="Prix d’achat"><input name="prix_achat" type="number" min="0" step="1" value="{{ produit.prix_achat|int if produit.prix_achat is not none else '' }}" placeholder="Achat" aria-label="Prix d’achat"></span>
+        <span class="champ-montant" title="Prix de vente"><input name="prix" type="number" min="0" step="1" value="{{ produit.prix_actuel|int }}" aria-label="Prix de vente" required></span>
+        <label class="switch"><input type="checkbox" name="actif" {{ 'checked' if produit.actif }}><span class="switch-track"></span><small>Stock {{ produit.quantite_en_stock }}</small></label>
+        <button class="btn btn-sm btn-ghost" type="submit">{{ icon('check') }} Enregistrer</button>
+      </form>
+    {% else %}
+      <div class="empty-state">{{ icon('box') }}<strong>Catalogue vide</strong><span>Ajoutez les boissons et plats proposés par le maquis.</span></div>
+    {% endfor %}
+  </div>
+</section>
+
+{# --------------------------------------------------------------- ÉQUIPE #}
+<div class="grid-2" id="equipe" style="margin-top:18px">
+  <section class="panel reveal">
+    <div class="panel-head">
+      <div class="panel-title"><span class="panel-icon">{{ icon('key') }}</span><div><h2>Caissiers</h2><p>Seuls eux peuvent ouvrir une session de caisse.</p></div></div>
+      <span class="count">{{ caissiers|length }}</span>
+    </div>
+    <form method="post" action="{{ url_for('admin.creer_caissier') }}" class="form-row" style="margin-bottom:16px" data-loading>
+      {{ csrf() }}
+      <input name="nom" maxlength="100" placeholder="Nom du caissier" required aria-label="Nom du caissier">
+      <input name="mot_de_passe" type="password" minlength="8" placeholder="Mot de passe (8 car. min.)" required autocomplete="new-password" aria-label="Mot de passe">
+      <button type="submit" class="btn">{{ icon('plus') }} Créer</button>
+    </form>
+    <div class="list">
+      {% for caissier in caissiers %}
+        <div class="list-row {{ 'is-off' if not caissier.actif }}">
+          <span class="avatar">{{ caissier.nom[:1]|upper }}</span>
+          <span class="grow"><strong>{{ caissier.nom }}</strong><small>Créé le {{ caissier.cree_le.strftime('%d/%m/%Y') }}</small></span>
+          <span class="pill {{ 'pill-ok' if caissier.actif else 'pill-bad' }}">{{ 'Actif' if caissier.actif else 'Inactif' }}</span>
+          <button type="button" class="btn btn-icon btn-sm btn-ghost" title="Réinitialiser le mot de passe" aria-label="Réinitialiser le mot de passe" data-reset-password
+                  data-action="{{ url_for('admin.reinitialiser_mot_de_passe', personnel_id=caissier.id_personnel) }}" data-nom="{{ caissier.nom }}">{{ icon('lock') }}</button>
+          <form method="post" action="{{ url_for('admin.basculer_caissier', personnel_id=caissier.id_personnel) }}" {% if caissier.actif %}data-confirm="Désactiver le compte de {{ caissier.nom }} ? Il ne pourra plus se connecter."{% endif %}>
+            {{ csrf() }}<button class="btn btn-icon btn-sm {{ 'btn-soft-danger' if caissier.actif else 'btn-success' }}" title="{{ 'Désactiver' if caissier.actif else 'Activer' }}">{{ icon('power') }}</button>
+          </form>
+        </div>
+      {% else %}
+        <div class="empty-state">{{ icon('key') }}<strong>Aucun caissier</strong><span>Créez un compte pour ouvrir la caisse.</span></div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="panel reveal">
+    <div class="panel-head">
+      <div class="panel-title"><span class="panel-icon">{{ icon('users') }}</span><div><h2>Serveuses</h2><p>Sans compte ni mot de passe : le caissier pointe leur présence la nuit.</p></div></div>
+      <span class="count">{{ serveuses|length }}</span>
+    </div>
+    <form method="post" action="{{ url_for('admin.creer_serveuse') }}" class="form-row" style="margin-bottom:16px" data-loading>
+      {{ csrf() }}
+      <input name="nom" maxlength="100" placeholder="Nom de la serveuse" required aria-label="Nom de la serveuse">
+      <button type="submit" class="btn">{{ icon('plus') }} Ajouter</button>
+    </form>
+    <div class="list">
+      {% for serveuse in serveuses %}
+        <div class="list-row {{ 'is-off' if not serveuse.actif }}">
+          <span class="avatar avatar-soft">{{ serveuse.nom[:1]|upper }}</span>
+          <span class="grow"><strong>{{ serveuse.nom }}</strong><small>Depuis le {{ serveuse.cree_le.strftime('%d/%m/%Y') }}</small></span>
+          <span class="pill {{ 'pill-ok' if serveuse.actif else 'pill-bad' }}">{{ 'Active' if serveuse.actif else 'Inactive' }}</span>
+          <form method="post" action="{{ url_for('admin.basculer_serveuse', personnel_id=serveuse.id_personnel) }}">
+            {{ csrf() }}<button class="btn btn-icon btn-sm {{ 'btn-soft-danger' if serveuse.actif else 'btn-success' }}" title="{{ 'Désactiver' if serveuse.actif else 'Activer' }}">{{ icon('power') }}</button>
+          </form>
+        </div>
+      {% else %}
+        <div class="empty-state">{{ icon('users') }}<strong>Aucune serveuse</strong></div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+
+{# --------------------------------------------------------------- BILANS #}
+<section class="panel reveal" id="bilans" style="margin-top:18px">
+  <div class="panel-head">
+    <div class="panel-title"><span class="panel-icon">{{ icon('receipt') }}</span><div><h2>Bilans des sessions clôturées</h2><p>Les 30 dernières sessions, tous caissiers confondus.</p></div></div>
+  </div>
+  {% if bilans %}
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Caissier / session</th><th class="num">Cash réel / théorique</th><th class="num">Écart cash</th><th class="num">OM réel / théorique</th><th class="num">Écart OM</th><th></th></tr></thead>
+      <tbody>
+        {% for s, t in bilans %}
+          <tr>
+            <td><strong>{{ s.caissier.nom }}</strong><small>{{ s.type_session|capitalize }} · {{ s.fin.strftime('%d/%m/%Y %H:%M') }}</small></td>
+            <td class="num">{{ s.montant_final_cash|fcfa }}<small>/ {{ t.cash_theorique|fcfa }}</small></td>
+            <td class="num">{{ ecart(t.ecart_cash) }}</td>
+            <td class="num">{{ s.montant_final_om|fcfa }}<small>/ {{ t.om_theorique|fcfa }}</small></td>
+            <td class="num">{{ ecart(t.ecart_om) }}</td>
+            <td class="num"><button type="button" class="btn btn-sm btn-ghost" data-print-url="{{ url_for('caisse.imprimer_session', session_id=s.id_session, auto=1) }}">{{ icon('printer') }}</button></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <div class="empty-state">{{ icon('receipt') }}<strong>Aucune session clôturée</strong></div>
+  {% endif %}
+</section>
+
+{% if session_en_cours %}
+<div class="modal" id="force-modal" hidden>
+  <div class="modal-backdrop" data-close></div>
+  <form method="post" action="{{ url_for('admin.cloturer_d_office', session_id=session_en_cours.id_session) }}" class="modal-card" role="dialog" aria-modal="true" aria-labelledby="force-title" data-loading>
+    {{ csrf() }}
+    <div class="modal-head">
+      <div class="panel-title"><span class="panel-icon is-red">{{ icon('power') }}</span><div><h2 id="force-title">Clôture d’office</h2><p class="hint">Session de <b>{{ session_en_cours.caissier.nom }}</b>, à utiliser si le caissier est parti sans clôturer.</p></div></div>
+      <button type="button" class="modal-close" data-close aria-label="Fermer">{{ icon('x') }}</button>
+    </div>
+    <div class="form-grid">
+      <label>Cash constaté <small>(théorique {{ totaux_en_cours.cash_theorique|fcfa }})</small><span class="champ-montant"><input name="montant_final_cash" type="number" min="0" step="1" required></span></label>
+      <label>Mobile Money constaté <small>(théorique {{ totaux_en_cours.om_theorique|fcfa }})</small><span class="champ-montant"><input name="montant_final_om" type="number" min="0" step="1" required></span></label>
+      <p class="hint">Les tickets en attente seront repris par le prochain caissier.</p>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-ghost" data-close>Annuler</button>
+      <button type="submit" class="btn btn-danger">{{ icon('power') }} Clôturer la session</button>
+    </div>
+  </form>
+</div>
+{% endif %}
+
+{# Modale réinitialisation de mot de passe #}
+<div class="modal" id="reset-modal" hidden>
+  <div class="modal-backdrop" data-close></div>
+  <form method="post" class="modal-card" role="dialog" aria-modal="true" aria-labelledby="reset-title" style="width:min(440px,100%)" data-loading>
+    {{ csrf() }}
+    <div class="modal-head">
+      <div class="panel-title"><span class="panel-icon">{{ icon('lock') }}</span><div><h2 id="reset-title">Nouveau mot de passe</h2><p class="hint">Pour <b data-reset-nom></b></p></div></div>
+      <button type="button" class="modal-close" data-close aria-label="Fermer">{{ icon('x') }}</button>
+    </div>
+    <label>Mot de passe<input name="mot_de_passe" type="password" minlength="8" required autocomplete="new-password" placeholder="8 caractères minimum"></label>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-ghost" data-close>Annuler</button>
+      <button type="submit" class="btn">{{ icon('check') }} Enregistrer</button>
+    </div>
+  </form>
+</div>
 {% endblock %}
