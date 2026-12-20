@@ -296,3 +296,32 @@ class Perte(db.Model):
     declaree_par = db.relationship("Personnel")
 
     __table_args__ = (CheckConstraint("quantite > 0", name="ck_perte_quantite"),)
+
+
+class OperationHorsLigne(db.Model):
+    """Opération faite sans réseau sur un appareil, puis transmise au serveur.
+
+    L'identifiant vient de l'appareil : si la même opération arrive deux fois
+    (réseau qui coupe pendant l'envoi), elle n'est appliquée qu'une seule fois.
+    """
+    __tablename__ = "operation_hors_ligne"
+
+    id_operation = db.Column(db.Integer, primary_key=True)
+    uuid = db.Column(db.String(64), nullable=False, unique=True)
+    type_operation = db.Column(db.String(20), nullable=False)
+    personnel_id = db.Column(db.Integer, db.ForeignKey("personnel.id_personnel"), nullable=False)
+    session_id = db.Column(db.Integer, db.ForeignKey("session_caisse.id_session"), nullable=True)
+    commande_id = db.Column(db.Integer, db.ForeignKey("commande.id_commande"), nullable=True)
+    statut = db.Column(db.String(20), nullable=False)
+    message = db.Column(db.String(500), nullable=True)
+    faite_le = db.Column(db.DateTime(timezone=True), nullable=True)
+    recue_le = db.Column(db.DateTime(timezone=True), nullable=False, default=maintenant_utc)
+
+    auteur = db.relationship("Personnel")
+    commande = db.relationship("Commande")
+
+    __table_args__ = (
+        CheckConstraint("statut IN ('OK', 'CONFLIT', 'REFUSEE')", name="ck_operation_statut"),
+        CheckConstraint("type_operation IN ('ticket', 'ajout', 'paiement', 'depense', 'cloture')",
+                        name="ck_operation_type"),
+    )

@@ -84,3 +84,13 @@ Le fichier `render.yaml` reste dans le dépôt. Si vous gardez Render, vérifiez
 d'environnement que `SECRET_KEY` a une vraie valeur (sans elle, l'application refuse désormais de démarrer
 en ligne) et ajoutez `CODE_INSTALLATION` à la main si elle n'y est pas. Un envoi sur la branche `main`
 relance le déploiement Render si le déploiement automatique est actif.
+
+## 8. Travailler sans réseau
+
+Sur le téléphone ou la tablette de caisse, une fois la caisse ouverte une première fois avec du réseau :
+
+- **Ce qui marche sans réseau** : nouveaux tickets, ajouts à un ticket, encaissements (espèces, Orange Money, avoir), dépenses et clôture de la session. Une bande orange « Hors ligne » s'affiche et compte les opérations gardées sur l'appareil. Les tickets créés sans réseau portent un numéro provisoire `H-1`, `H-2`… remplacé par le vrai numéro à l'envoi.
+- **Envoi** : dès que le réseau revient (vérifié toutes les 30 secondes), l'appareil envoie tout, dans l'ordre. On peut aussi appuyer sur « Envoyer maintenant ». Chaque opération a un identifiant unique : l'envoyer deux fois ne la compte qu'une fois.
+- **Conflits** : une vente faite reste enregistrée même si le serveur voit un problème (stock devenu insuffisant, session déjà fermée, ticket déjà encaissé ailleurs…). Elle est alors marquée « CONFLIT » dans la table `operation_hors_ligne` avec la raison, pour vérification par l'administrateur. Un second encaissement du même ticket, ou une deuxième clôture, est refusé.
+- **Ce qui demande le réseau** : prendre son poste, pointage, annulation de ticket, réapprovisionnement, impression, pages administrateur. Les totaux du tableau de bord ne bougent qu'après l'envoi.
+- **Session** : la connexion dure 16 heures. Si elle a expiré au retour du réseau, se reconnecter : les opérations gardées partent ensuite.

@@ -77,7 +77,7 @@
       {% endif %}
     </div>
 
-    <form method="post" action="{{ url_for('caisse.creer_ticket') }}" class="panel cart" data-cart data-loading>
+    <form method="post" action="{{ url_for('caisse.creer_ticket') }}" class="panel cart" data-cart data-loading data-hors-ligne="ticket">
       {{ csrf() }}
       <div class="cart-head">
         <h2>{{ icon('receipt') }} <span data-cart-title>Nouveau ticket</span> <span class="cart-badge" data-cart-count>0</span></h2>
@@ -225,7 +225,7 @@
         {% endfor %}
       </div>
     </div>
-    <form method="post" action="{{ url_for('caisse.ajouter_depense') }}" class="panel halo form-grid" style="align-content:start" data-loading>
+    <form method="post" action="{{ url_for('caisse.ajouter_depense') }}" class="panel halo form-grid" style="align-content:start" data-loading data-hors-ligne="depense">
       {{ csrf() }}
       <div class="panel-title"><span class="panel-icon">{{ icon('plus') }}</span><div><h2>Nouvelle dépense</h2><p class="hint">Payée avec le cash de la caisse.</p></div></div>
       <div class="quick-amounts" style="margin:0">
@@ -298,7 +298,7 @@
 {# -------------------------------------------------- MODALE D'ENCAISSEMENT #}
 <div class="modal" id="pay-modal" hidden>
   <div class="modal-backdrop" data-close></div>
-  <form method="post" class="modal-card" role="dialog" aria-modal="true" aria-labelledby="pay-title" data-pay-form data-loading>
+  <form method="post" class="modal-card" role="dialog" aria-modal="true" aria-labelledby="pay-title" data-pay-form data-loading data-hors-ligne="paiement">
     {{ csrf() }}
     <div class="modal-head">
       <div class="panel-title"><span class="panel-icon is-green">{{ icon('wallet') }}</span><div><h2 id="pay-title">Encaisser le ticket n° <span data-pay-numero></span></h2><p class="hint">Cash, Mobile Money, ou les deux.</p></div></div>
@@ -335,7 +335,10 @@
 <script type="application/json" id="caisse-data">{{ {
   "imprimer": url_for('caisse.imprimer_ticket', commande_id=a_imprimer.id, auto=1, recu=a_imprimer.recu, rendu=a_imprimer.rendu) if a_imprimer else None,
   "celebrer": celebrer,
-  "plafondAvoir": plafond_avoir|int
+  "plafondAvoir": plafond_avoir|int,
+  "sessionId": session_caisse.id_session,
+  "typeSession": session_caisse.type_session,
+  "personnelId": session_caisse.personnel_id
 }|tojson }}</script>
 {% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='js/caisse.js') }}"></script>{% endblock %}
