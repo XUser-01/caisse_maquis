@@ -1,11 +1,13 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "python scripts/vercel_build.py",
-  "regions": ["fra1"],
+  "regions": [
+    "fra1"
+  ],
   "functions": {
     "app.py": {
       "maxDuration": 30,
-      "excludeFiles": "{tests/**,docs/**,scripts/sauvegarde_base.sh,scripts/migrer_base.sh,caisse_maquis/static/**,.idea/**}"
+      "excludeFiles": "{tests/**,docs/**,scripts/sauvegarde_base.sh,scripts/migrer_base.sh,.idea/**,public/**}"
     }
   }
 }
