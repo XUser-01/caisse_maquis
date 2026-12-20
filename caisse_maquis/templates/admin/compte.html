@@ -1,0 +1,36 @@
+{% extends "layout_app.html" %}
+{% from "_ui.html" import icon, csrf with context %}
+{% set actif = 'compte' %}
+{% block title %}Mon compte{% endblock %}
+{% block sous_titre %}Mon compte{% endblock %}
+{% block content %}
+<div class="page-head reveal">
+  <div>
+    <p class="eyebrow">Mon compte</p>
+    <h1>{{ personnel_connecte.nom }}</h1>
+    <p class="intro">Administrateur depuis le {{ personnel_connecte.cree_le.strftime('%d/%m/%Y') }}. Tu te connectes avec ce nom et ton mot de passe.</p>
+  </div>
+</div>
+
+<div class="grid-2">
+  <section class="panel reveal">
+    <div class="panel-head"><div class="panel-title"><span class="panel-icon">{{ icon('user') }}</span><div><h2>Mon nom</h2><p>Il s’affiche dans l’application et sert à te connecter.</p></div></div></div>
+    <form method="post" action="{{ url_for('admin.changer_mon_nom') }}" class="form-grid" data-loading>
+      {{ csrf() }}
+      <label>Nom<span class="champ-icone">{{ icon('user') }}<input name="nom" value="{{ personnel_connecte.nom }}" maxlength="100" required autocomplete="username"></span></label>
+      <button type="submit" class="btn">{{ icon('check') }} Enregistrer le nom</button>
+    </form>
+  </section>
+
+  <section class="panel reveal">
+    <div class="panel-head"><div class="panel-title"><span class="panel-icon">{{ icon('lock') }}</span><div><h2>Mon mot de passe</h2><p>8 caractères au moins.</p></div></div></div>
+    <form method="post" action="{{ url_for('admin.changer_mon_mot_de_passe') }}" class="form-grid" data-loading>
+      {{ csrf() }}
+      <label>Mot de passe actuel<span class="champ-icone" style="position:relative">{{ icon('lock') }}<input name="actuel" type="password" required autocomplete="current-password"><button type="button" class="password-toggle" data-password-toggle aria-label="Afficher le mot de passe">{{ icon('eye') }}</button></span></label>
+      <label>Nouveau mot de passe<span class="champ-icone" style="position:relative">{{ icon('key') }}<input name="nouveau" type="password" minlength="8" required autocomplete="new-password" data-password><button type="button" class="password-toggle" data-password-toggle aria-label="Afficher le mot de passe">{{ icon('eye') }}</button></span></label>
+      <label>Confirmer le nouveau mot de passe<span class="champ-icone">{{ icon('key') }}<input name="confirmation" type="password" minlength="8" required autocomplete="new-password" data-password-confirm></span></label>
+      <button type="submit" class="btn">{{ icon('lock') }} Changer le mot de passe</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,102 @@
+{% extends "layout_app.html" %}
+{% from "_ui.html" import icon, csrf with context %}
+{% set actif = 'produits' %}
+{% block title %}Produits{% endblock %}
+{% block sous_titre %}Produits &amp; stock{% endblock %}
+{% block content %}
+<div class="page-head reveal">
+  <div>
+    <p class="eyebrow">Catalogue</p>
+    <h1>Produits et stock</h1>
+    <p class="intro">Modifie les prix, les catégories et corrige le stock après un comptage. Un prix modifié ne change pas les tickets passés.</p>
+  </div>
+  <span class="pill pill-muted">{{ produits|length }} produits · stock {{ valeur_stock|fcfa }}</span>
+</div>
+
+<section class="panel reveal">
+  <div class="panel-head"><div class="panel-title"><span class="panel-icon">{{ icon('plus') }}</span><div><h2>Ajouter un produit</h2><p>Le stock se renseigne ensuite au réapprovisionnement ou avec « Corriger le stock ».</p></div></div></div>
+  <datalist id="categories-produits">{% for cat in categories %}<option value="{{ cat }}">{% endfor %}{% for cat in ['Bière', 'Sucrerie', 'Vin', 'Spiritueux', 'Eau', 'Grillades', 'Plats', 'Cigarettes'] if cat not in categories %}<option value="{{ cat }}">{% endfor %}</datalist>
+  <form method="post" action="{{ url_for('admin.creer_produit') }}" class="form-row" data-loading>
+    {{ csrf() }}
+    <label>Nom<input name="nom" maxlength="100" placeholder="Ex. Brakina 65 cl" required></label>
+    <label>Catégorie<input name="categorie" maxlength="50" list="categories-produits" placeholder="Ex. Bière"></label>
+    <label>Prix d’achat<span class="champ-montant"><input name="prix_achat" type="number" inputmode="numeric" min="0" step="1" placeholder="Facultatif"></span></label>
+    <label>Prix de vente<span class="champ-montant"><input name="prix" type="number" inputmode="numeric" min="0" step="1" placeholder="Ex. 700" required></span></label>
+    <button type="submit" class="btn">{{ icon('plus') }} Ajouter</button>
+  </form>
+</section>
+
+<section class="panel reveal" style="margin-top:18px">
+  <div class="panel-head">
+    <div class="panel-title"><span class="panel-icon">{{ icon('box') }}</span><div><h2>Catalogue</h2><p>Appuie sur une catégorie pour l’ouvrir, ou cherche un produit.</p></div></div>
+  </div>
+  {% if sans_prix_achat %}<p class="hint" style="margin:-6px 0 14px">{{ icon('info') }} {{ sans_prix_achat }} produit{{ 's' if sans_prix_achat > 1 }} actif{{ 's' if sans_prix_achat > 1 }} sans prix d’achat : renseigne-le pour une marge exacte.</p>{% endif %}
+  {% if produits %}
+    <div class="champ-icone" style="margin-bottom:4px">{{ icon('search') }}<input type="search" placeholder="Chercher un produit…" data-filter=".product-edit" data-search-shortcut></div>
+    <p class="hint" data-filter-empty hidden>Aucun produit ne correspond.</p>
+  {% endif %}
+  {% for categorie, liste in groupes %}
+    <details class="cat-group">
+      <summary>{{ icon('box') }} {{ categorie }} <span class="count">{{ liste|length }}</span></summary>
+      <div class="list">
+        {% for produit in liste %}
+          <div class="product-edit-wrap" style="display:grid;gap:6px">
+          <form method="post" action="{{ url_for('admin.modifier_produit', produit_id=produit.id_produit) }}" class="product-edit {{ 'is-off' if not produit.actif }}" data-name="{{ produit.nom|lower }} {{ (produit.categorie or '')|lower }}" data-loading>
+            {{ csrf() }}
+            <span class="product-initial">{{ produit.nom[:1]|upper }}</span>
+            <input name="nom" value="{{ produit.nom }}" maxlength="100" aria-label="Nom" required>
+            <input name="categorie" value="{{ produit.categorie or '' }}" maxlength="50" list="categories-produits" placeholder="Catégorie" aria-label="Catégorie">
+            <span class="champ-montant" title="Prix d’achat"><input name="prix_achat" type="number" min="0" step="1" value="{{ produit.prix_achat|int if produit.prix_achat is not none else '' }}" placeholder="Achat" aria-label="Prix d’achat"></span>
+            <span class="champ-montant" title="Prix de vente"><input name="prix" type="number" min="0" step="1" value="{{ produit.prix_actuel|int }}" aria-label="Prix de vente" required></span>
+            <label class="switch" title="Proposé à la vente"><input type="checkbox" name="actif" {{ 'checked' if produit.actif }}><span class="switch-track"></span><small class="{{ 'gap-bad' if produit.actif and produit.quantite_en_stock <= seuil_stock_bas }}">Stock {{ produit.quantite_en_stock }}</small></label>
+            <span class="row-actions">
+              <button type="button" class="btn btn-sm btn-ghost" title="Corriger le stock" data-modal-form="#stock-modal"
+                      data-action="{{ url_for('admin.ajuster_stock', produit_id=produit.id_produit) }}"
+                      data-valeurs='{{ {"quantite": produit.quantite_en_stock, "nom": produit.nom, "avant": produit.quantite_en_stock|string}|tojson }}'>{{ icon('truck') }} Stock</button>
+              <button class="btn btn-sm btn-ghost" type="submit">{{ icon('check') }} Enregistrer</button>
+            </span>
+          </form>
+          </div>
+        {% endfor %}
+      </div>
+    </details>
+  {% else %}
+    <div class="empty-state">{{ icon('box') }}<strong>Catalogue vide</strong><span>Ajoute les boissons et plats proposés par le maquis.</span></div>
+  {% endfor %}
+</section>
+
+<section class="panel reveal" style="margin-top:18px">
+  <div class="panel-head"><div class="panel-title"><span class="panel-icon is-gold">{{ icon('truck') }}</span><div><h2>Dernières corrections de stock</h2><p>Qui a corrigé quoi, et pourquoi.</p></div></div></div>
+  <div class="list">
+    {% for a in ajustements %}
+      <div class="list-row">
+        <span class="grow"><strong>{{ a.produit.nom }} : {{ a.quantite_avant }} → {{ a.quantite_apres }}</strong><small>{{ a.date_heure.strftime('%d/%m/%Y %H:%M') }} · {{ a.auteur.nom }} · {{ a.motif }}</small></span>
+        <span class="{{ 'gap-plus' if a.quantite_apres > a.quantite_avant else 'gap-bad' }}">{{ '+' if a.quantite_apres > a.quantite_avant }}{{ a.quantite_apres - a.quantite_avant }}</span>
+      </div>
+    {% else %}
+      <p class="hint">Aucune correction pour l’instant.</p>
+    {% endfor %}
+  </div>
+</section>
+
+<div class="modal" id="stock-modal" hidden>
+  <div class="modal-backdrop" data-close></div>
+  <form method="post" class="modal-card" role="dialog" aria-modal="true" aria-labelledby="stock-title" style="width:min(460px,100%)" data-loading>
+    {{ csrf() }}
+    <div class="modal-head">
+      <div class="panel-title"><span class="panel-icon">{{ icon('truck') }}</span><div><h2 id="stock-title">Corriger le stock</h2><p class="hint"><b data-modal-texte="nom"></b> · stock actuel <b data-modal-texte="avant"></b></p></div></div>
+      <button type="button" class="modal-close" data-close aria-label="Fermer">{{ icon('x') }}</button>
+    </div>
+    <div class="form-grid">
+      <label>Quantité réellement comptée<input name="quantite" type="number" inputmode="numeric" min="0" step="1" required></label>
+      <label>Motif<input name="motif" maxlength="120" list="motifs-stock" placeholder="Ex. Inventaire du samedi" required></label>
+      <datalist id="motifs-stock"><option value="Inventaire"><option value="Erreur de saisie"><option value="Livraison non enregistrée"><option value="Casse constatée"><option value="Stock de départ"></datalist>
+      <p class="hint">Pour une casse ou un produit offert pendant le service, le caissier déclare plutôt une perte.</p>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-ghost" data-close>Annuler</button>
+      <button type="submit" class="btn">{{ icon('check') }} Enregistrer</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

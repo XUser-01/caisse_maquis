@@ -99,14 +99,19 @@
   });
 
   /* ---------- Apparition au défilement ---------- */
+  /* Seuil 0 : un bloc très haut (longue liste) apparaît dès qu'un bout entre
+     à l'écran. Avec un seuil en %, il pouvait rester invisible et la page
+     semblait vide. Filet de sécurité : tout s'affiche après 1,2 s. */
   const reveals = $$(".reveal");
+  const toutAfficher = () => reveals.forEach((el) => el.classList.add("is-visible"));
   if ("IntersectionObserver" in window && !reduitMouvement) {
     const obs = new IntersectionObserver((entrees) => entrees.forEach((entree) => {
       if (entree.isIntersecting) { entree.target.classList.add("is-visible"); obs.unobserve(entree.target); }
-    }), { threshold: 0.08 });
+    }), { threshold: 0, rootMargin: "0px 0px 80px 0px" });
     reveals.forEach((el) => obs.observe(el));
+    setTimeout(toutAfficher, 1200);
   } else {
-    reveals.forEach((el) => el.classList.add("is-visible"));
+    toutAfficher();
   }
 
   /* ---------- Compteurs animés ---------- */
@@ -206,7 +211,11 @@
         const ok = !q || (el.dataset.name || el.textContent.toLowerCase()).includes(q);
         el.hidden = !ok;
         if (ok) visibles += 1;
+        const groupe = el.closest("details");
+        if (groupe && q && ok) groupe.open = true;
       });
+      if (q) $$("details.cat-group").forEach((d) => { d.hidden = !d.querySelector(`${champ.dataset.filter}:not([hidden])`); });
+      else $$("details.cat-group").forEach((d) => { d.hidden = false; });
       const vide = $("[data-filter-empty]");
       if (vide) vide.hidden = visibles > 0;
     });
@@ -309,6 +318,27 @@
     const bouton = e.target.closest("[data-open-modal]");
     const modale = bouton && $(bouton.dataset.openModal);
     if (modale) ouvrirModale(modale);
+  });
+
+  /* ---------- Listes qui s'appliquent dès qu'on change la valeur ---------- */
+  document.addEventListener("change", (e) => {
+    const champ = e.target.closest("[data-auto-submit]");
+    if (!champ || !champ.form) return;
+    if (champ.form.requestSubmit) champ.form.requestSubmit(); else champ.form.submit();
+  });
+
+  /* ---------- Modale à formulaire pré-rempli (renommer, corriger le stock…) ---------- */
+  document.addEventListener("click", (e) => {
+    const bouton = e.target.closest("[data-modal-form]");
+    const modale = bouton && $(bouton.dataset.modalForm);
+    if (!modale) return;
+    const form = modale.querySelector("form");
+    form.reset();
+    if (bouton.dataset.action) form.action = bouton.dataset.action;
+    const valeurs = JSON.parse(bouton.dataset.valeurs || "{}");
+    Object.entries(valeurs).forEach(([cle, valeur]) => { if (form.elements[cle]) form.elements[cle].value = valeur; });
+    $$("[data-modal-texte]", modale).forEach((el) => { el.textContent = valeurs[el.dataset.modalTexte] ?? ""; });
+    ouvrirModale(modale);
   });
 
   /* ---------- Réinitialisation de mot de passe (admin) ---------- */

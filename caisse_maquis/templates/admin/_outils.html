@@ -1,0 +1,35 @@
+{# Petits éléments communs aux pages d'administration #}
+{% from "_ui.html" import icon with context %}
+
+{% macro delta(valeur, libelle="") -%}
+{%- if valeur is none -%}<span class="delta is-flat" title="Pas de période précédente à comparer">—</span>
+{%- elif valeur > 0 -%}<span class="delta is-up" title="{{ libelle }}">▲ {{ valeur }} %</span>
+{%- elif valeur < 0 -%}<span class="delta is-down" title="{{ libelle }}">▼ {{ -valeur }} %</span>
+{%- else -%}<span class="delta is-flat" title="{{ libelle }}">= 0 %</span>
+{%- endif -%}
+{%- endmacro %}
+
+{% macro choix_periode(page, du, au, raccourcis, extra={}) -%}
+<form method="get" class="panel reveal" style="margin-bottom:18px">
+  {% for cle, valeur in extra.items() %}<input type="hidden" name="{{ cle }}" value="{{ valeur }}">{% endfor %}
+  <div class="form-row">
+    <label>Du<input type="date" name="du" value="{{ du.isoformat() }}"></label>
+    <label>Au<input type="date" name="au" value="{{ au.isoformat() }}"></label>
+    <button type="submit" class="btn">{{ icon('search') }} Afficher</button>
+  </div>
+  <div class="filter-chips" style="margin-top:12px">
+    {% for libelle, d, a in raccourcis %}
+      <a class="chip btn {{ 'is-active' if d == du and a == au }}" href="{{ url_for(page, du=d.isoformat(), au=a.isoformat(), **extra) }}">{{ libelle }}</a>
+    {% endfor %}
+  </div>
+</form>
+{%- endmacro %}
+
+{% macro heures_graph(temps) -%}
+<div class="hours" role="img" aria-label="Chiffre d’affaires par heure">
+  {% for h in temps.heures %}
+    <div title="{{ '%02d'|format(h.heure) }} h · {{ h.chiffre|fcfa }} · {{ h.tickets }} tickets"><i class="{{ 'is-peak' if temps.pointe and temps.pointe.heure == h.heure }}" style="height:{{ [h.hauteur, 2]|max }}%"></i></div>
+  {% endfor %}
+</div>
+<div class="hours-axis">{% for h in temps.heures %}<span>{{ h.heure }}</span>{% endfor %}</div>
+{%- endmacro %}

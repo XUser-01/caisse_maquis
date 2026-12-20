@@ -1,0 +1,158 @@
+{% extends "layout_app.html" %}
+{% from "_ui.html" import icon, csrf, statut_ticket, pill_session with context %}
+{% from "admin/_outils.html" import choix_periode with context %}
+{% set actif = 'activite' %}
+{% block title %}Activité{% endblock %}
+{% block sous_titre %}Activité &amp; corrections{% endblock %}
+{% block content %}
+{% set retour_ici = request.full_path %}
+<div class="page-head reveal">
+  <div>
+    <p class="eyebrow">Contrôle</p>
+    <h1>Activité du {{ du.strftime('%d/%m/%Y') }}{% if au != du %} au {{ au.strftime('%d/%m/%Y') }}{% endif %}</h1>
+    <p class="intro">Tous les tickets, dépenses et pertes de la période. Tu peux annuler un ticket en attente, changer la serveuse d’un ticket, corriger une dépense ou annuler une perte. Chaque correction est notée dans le journal.</p>
+  </div>
+</div>
+
+{{ choix_periode('admin.activite', du, au, raccourcis) }}
+
+{# ---------------------------------------------------------------- TICKETS #}
+<section class="panel reveal" id="tickets">
+  <div class="panel-head" style="flex-wrap:wrap">
+    <div class="panel-title"><span class="panel-icon">{{ icon('ticket') }}</span><div><h2>Tickets</h2><p>{{ tickets|length }} ticket{{ 's' if tickets|length > 1 }}{{ ' (300 au plus)' if tickets|length >= 300 }} · encaissé {{ total_tickets|fcfa }}</p></div></div>
+    <form method="get" class="inline-form">
+      <input type="hidden" name="du" value="{{ du.isoformat() }}"><input type="hidden" name="au" value="{{ au.isoformat() }}">
+      <select name="statut" aria-label="Statut" data-auto-submit>
+        <option value="">Tous les statuts</option>
+        {% for v, l in [('EN_ATTENTE', 'En attente'), ('PAYEE', 'Payés'), ('ANNULEE', 'Annulés')] %}<option value="{{ v }}" {{ 'selected' if statut == v }}>{{ l }}</option>{% endfor %}
+      </select>
+      <select name="serveuse" aria-label="Serveuse" data-auto-submit>
+        <option value="">Toute l’équipe</option>
+        {% for p in equipe %}<option value="{{ p.id_personnel }}" {{ 'selected' if serveuse_id == p.id_personnel }}>{{ p.nom }}</option>{% endfor %}
+      </select>
+    </form>
+  </div>
+  {% if tickets %}
+  <div class="table-wrap"><table class="data">
+    <thead><tr><th>Ticket</th><th>Servi par</th><th>Contenu</th><th>Statut</th><th class="num">Montant</th><th></th></tr></thead>
+    <tbody>
+      {% for t, montant in tickets %}
+        <tr>
+          <td><strong>N° {{ '%03d'|format(t.numero_ticket) }}</strong><small>{{ t.heure_commande.strftime('%d/%m %H:%M') }}{{ ' · ' ~ t.libelle if t.libelle }}</small></td>
+          <td>
+            <form method="post" action="{{ url_for('admin.changer_serveuse', commande_id=t.id_commande) }}" class="inline-form">
+              {{ csrf() }}<input type="hidden" name="retour" value="{{ retour_ici }}">
+              <select name="serveuse_id" aria-label="Servi par" data-auto-submit>
+                {% for p in equipe %}<option value="{{ p.id_personnel }}" {{ 'selected' if p.id_personnel == t.serveuse_id }}>{{ p.nom }}</option>{% endfor %}
+              </select>
+            </form>
+            <small>Caisse : {{ t.session_caisse.caissier.nom }}</small>
+          </td>
+          <td style="white-space:normal;min-width:180px"><small>{% for l in t.lignes %}{{ l.quantite }} × {{ l.produit.nom }}{{ ', ' if not loop.last }}{% endfor %}</small></td>
+          <td>{{ statut_ticket(t.statut_paiement) }}</td>
+          <td class="num">{{ montant|fcfa }}</td>
+          <td class="num">
+            {% if t.statut_paiement == 'EN_ATTENTE' %}
+              <form method="post" action="{{ url_for('admin.annuler_ticket', commande_id=t.id_commande) }}" data-confirm="Annuler le ticket n° {{ '%03d'|format(t.numero_ticket) }} ({{ montant|fcfa }}) ?">
+                {{ csrf() }}<input type="hidden" name="retour" value="{{ retour_ici }}">
+                <button class="btn btn-sm btn-soft-danger">{{ icon('x') }} Annuler</button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  <p class="hint" style="margin-top:8px">{{ icon('info') }} Un ticket encaissé ne s’annule pas d’ici : l’argent est déjà compté dans la caisse.</p>
+  {% else %}
+    <div class="empty-state">{{ icon('ticket') }}<strong>Aucun ticket sur cette période</strong></div>
+  {% endif %}
+</section>
+
+{# ------------------------------------------------------ VENTES HORS LIGNE #}
+<section class="panel reveal" id="hors-ligne" style="margin-top:18px">
+  <div class="panel-head"><div class="panel-title"><span class="panel-icon is-gold">{{ icon('alert') }}</span><div><h2>Ventes hors ligne à vérifier</h2><p>Opérations faites sans réseau que le serveur a gardées avec une remarque, ou refusées.</p></div></div></div>
+  <div class="list">
+    {% for o in operations %}
+      <div class="list-row {{ 'is-off' if o.verifiee_le }}">
+        <span class="pill {{ 'pill-bad' if o.statut == 'REFUSEE' else 'pill-wait' }}">{{ 'Refusée' if o.statut == 'REFUSEE' else 'À vérifier' }}</span>
+        <span class="grow"><strong>{{ o.type_operation|capitalize }}{% if o.commande %} · ticket n° {{ '%03d'|format(o.commande.numero_ticket) }}{% endif %} · {{ o.auteur.nom }}</strong>
+          <small>{{ (o.faite_le or o.recue_le).strftime('%d/%m %H:%M') }} · {{ o.message }}{% if o.verifiee_le %} · vérifiée par {{ o.verifiee_par.nom }} le {{ o.verifiee_le.strftime('%d/%m') }}{% endif %}</small></span>
+        {% if not o.verifiee_le %}
+          <form method="post" action="{{ url_for('admin.marquer_verifiee', operation_id=o.id_operation) }}">
+            {{ csrf() }}<input type="hidden" name="retour" value="{{ retour_ici }}#hors-ligne">
+            <button class="btn btn-sm btn-ghost">{{ icon('check') }} Vérifiée</button>
+          </form>
+        {% endif %}
+      </div>
+    {% else %}
+      <p class="hint">Rien à vérifier : toutes les ventes faites sans réseau sont passées normalement.</p>
+    {% endfor %}
+  </div>
+</section>
+
+<div class="grid-2" style="margin-top:18px">
+  <section class="panel reveal" id="depenses">
+    <div class="panel-head"><div class="panel-title"><span class="panel-icon is-red">{{ icon('wallet') }}</span><div><h2>Dépenses</h2><p>Corriger une dépense recalcule le bilan de sa session.</p></div></div></div>
+    <div class="list">
+      {% for d in depenses %}
+        <div class="list-row">
+          <span class="grow"><strong>{{ d.motif }}</strong><small>{{ d.date_heure.strftime('%d/%m %H:%M') }} · {{ d.auteur.nom }}</small></span>
+          <span class="amount">−{{ d.montant|fcfa }}</span>
+          <span class="row-actions">
+            <button type="button" class="btn btn-icon btn-sm btn-ghost" title="Corriger" aria-label="Corriger la dépense" data-modal-form="#depense-modal"
+                    data-action="{{ url_for('admin.modifier_depense', depense_id=d.id_depense) }}" data-valeurs='{{ {"motif": d.motif, "montant": d.montant|int, "retour": retour_ici ~ "#depenses"}|tojson }}'>{{ icon('check') }}</button>
+            <form method="post" action="{{ url_for('admin.supprimer_depense', depense_id=d.id_depense) }}" data-confirm="Supprimer la dépense « {{ d.motif }} » de {{ d.montant|fcfa }} ?">
+              {{ csrf() }}<input type="hidden" name="retour" value="{{ retour_ici }}#depenses">
+              <button class="btn btn-icon btn-sm btn-soft-danger" title="Supprimer" aria-label="Supprimer la dépense">{{ icon('x') }}</button>
+            </form>
+          </span>
+        </div>
+      {% else %}<p class="hint">Aucune dépense.</p>{% endfor %}
+    </div>
+  </section>
+  <section class="panel reveal" id="pertes">
+    <div class="panel-head"><div class="panel-title"><span class="panel-icon is-red">{{ icon('alert') }}</span><div><h2>Pertes de stock</h2><p>Annuler une perte remet les bouteilles dans le stock.</p></div></div></div>
+    <div class="list">
+      {% for p in pertes %}
+        <div class="list-row">
+          <span class="grow"><strong>{{ p.produit.nom }} · {{ p.motif }}</strong><small>{{ p.date_heure.strftime('%d/%m %H:%M') }} · {{ p.declaree_par.nom }}</small></span>
+          <span class="pill pill-bad">−{{ p.quantite }}</span>
+          <form method="post" action="{{ url_for('admin.supprimer_perte', perte_id=p.id_perte) }}" data-confirm="Annuler cette perte et remettre {{ p.quantite }} {{ p.produit.nom }} en stock ?">
+            {{ csrf() }}<input type="hidden" name="retour" value="{{ retour_ici }}#pertes">
+            <button class="btn btn-icon btn-sm btn-soft-danger" title="Annuler la perte" aria-label="Annuler la perte">{{ icon('x') }}</button>
+          </form>
+        </div>
+      {% else %}<p class="hint">Aucune perte.</p>{% endfor %}
+    </div>
+  </section>
+</div>
+
+<section class="panel reveal" id="journal" style="margin-top:18px">
+  <div class="panel-head"><div class="panel-title"><span class="panel-icon">{{ icon('shield') }}</span><div><h2>Journal des corrections</h2><p>Les 30 dernières modifications faites dans l’administration.</p></div></div></div>
+  <div class="list">
+    {% for j in journal %}
+      <div class="list-row"><span class="grow"><strong>{{ j.action }}</strong><small>{{ j.date_heure.strftime('%d/%m/%Y %H:%M') }} · {{ j.auteur.nom }} · {{ j.detail }}</small></span></div>
+    {% else %}<p class="hint">Aucune correction pour l’instant.</p>{% endfor %}
+  </div>
+</section>
+
+<div class="modal" id="depense-modal" hidden>
+  <div class="modal-backdrop" data-close></div>
+  <form method="post" class="modal-card" role="dialog" aria-modal="true" aria-labelledby="depense-title" style="width:min(440px,100%)" data-loading>
+    {{ csrf() }}<input type="hidden" name="retour">
+    <div class="modal-head">
+      <div class="panel-title"><span class="panel-icon">{{ icon('wallet') }}</span><div><h2 id="depense-title">Corriger la dépense</h2></div></div>
+      <button type="button" class="modal-close" data-close aria-label="Fermer">{{ icon('x') }}</button>
+    </div>
+    <div class="form-grid">
+      <label>Motif<input name="motif" maxlength="120" required></label>
+      <label>Montant<span class="champ-montant"><input name="montant" type="number" min="1" step="1" required></span></label>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-ghost" data-close>Annuler</button>
+      <button type="submit" class="btn">{{ icon('check') }} Enregistrer</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

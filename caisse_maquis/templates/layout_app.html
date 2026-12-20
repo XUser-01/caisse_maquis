@@ -20,11 +20,12 @@
         <a href="{{ url_for('caisse.cloture') }}" class="nav-danger {{ 'is-active' if actif == 'cloture' }}">{{ icon('power') }}<span>Clôturer</span></a>
       {% endif %}
     {% elif role_connecte == 'ADMIN' %}
-      <a href="{{ url_for('admin.index') }}#tableau" class="{{ 'is-active' if actif == 'tableau' }}">{{ icon('chart') }}<span>Tableau de bord</span></a>
-      <a href="{{ url_for('admin.index') }}#produits">{{ icon('box') }}<span>Produits</span></a>
-      <a href="{{ url_for('admin.index') }}#equipe">{{ icon('users') }}<span>Équipe</span></a>
+      <a href="{{ url_for('admin.index') }}" class="{{ 'is-active' if actif == 'tableau' }}">{{ icon('chart') }}<span>Tableau de bord</span></a>
+      <a href="{{ url_for('admin.produits') }}" class="{{ 'is-active' if actif == 'produits' }}">{{ icon('box') }}<span>Produits</span></a>
+      <a href="{{ url_for('admin.equipe') }}" class="{{ 'is-active' if actif == 'equipe' }}">{{ icon('users') }}<span>Équipe</span></a>
+      <a href="{{ url_for('admin.activite') }}" class="{{ 'is-active' if actif == 'activite' }}">{{ icon('receipt') }}<span>Activité</span></a>
       <a href="{{ url_for('admin.rapports') }}" class="{{ 'is-active' if actif == 'rapports' }}">{{ icon('trend') }}<span>Rapports</span></a>
-      <a href="{{ url_for('admin.index') }}#bilans">{{ icon('receipt') }}<span>Bilans</span></a>
+      <a href="{{ url_for('admin.compte') }}" class="{{ 'is-active' if actif == 'compte' }}">{{ icon('user') }}<span>Mon compte</span></a>
     {% endif %}
   </nav>
 

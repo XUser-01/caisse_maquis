@@ -316,8 +316,11 @@ class OperationHorsLigne(db.Model):
     message = db.Column(db.String(500), nullable=True)
     faite_le = db.Column(db.DateTime(timezone=True), nullable=True)
     recue_le = db.Column(db.DateTime(timezone=True), nullable=False, default=maintenant_utc)
+    verifiee_le = db.Column(db.DateTime(timezone=True), nullable=True)
+    verifiee_par_id = db.Column(db.Integer, db.ForeignKey("personnel.id_personnel"), nullable=True)
 
-    auteur = db.relationship("Personnel")
+    auteur = db.relationship("Personnel", foreign_keys=[personnel_id])
+    verifiee_par = db.relationship("Personnel", foreign_keys=[verifiee_par_id])
     commande = db.relationship("Commande")
 
     __table_args__ = (
@@ -325,3 +328,36 @@ class OperationHorsLigne(db.Model):
         CheckConstraint("type_operation IN ('ticket', 'ajout', 'paiement', 'depense', 'cloture')",
                         name="ck_operation_type"),
     )
+
+
+class AjustementStock(db.Model):
+    """Correction du stock par l'administrateur après un comptage (inventaire)."""
+    __tablename__ = "ajustement_stock"
+
+    id_ajustement = db.Column(db.Integer, primary_key=True)
+    produit_id = db.Column(db.Integer, db.ForeignKey("produit.id_produit"), nullable=False)
+    personnel_id = db.Column(db.Integer, db.ForeignKey("personnel.id_personnel"), nullable=False)
+    quantite_avant = db.Column(db.Integer, nullable=False)
+    quantite_apres = db.Column(db.Integer, nullable=False)
+    motif = db.Column(db.String(120), nullable=False)
+    date_heure = db.Column(db.DateTime(timezone=True), nullable=False, default=maintenant_utc)
+
+    produit = db.relationship("Produit")
+    auteur = db.relationship("Personnel")
+
+    __table_args__ = (
+        CheckConstraint("quantite_avant >= 0 AND quantite_apres >= 0", name="ck_ajustement_quantites"),
+    )
+
+
+class JournalAdmin(db.Model):
+    """Trace des modifications faites par l'administrateur (qui, quoi, quand)."""
+    __tablename__ = "journal_admin"
+
+    id_journal = db.Column(db.Integer, primary_key=True)
+    personnel_id = db.Column(db.Integer, db.ForeignKey("personnel.id_personnel"), nullable=False)
+    action = db.Column(db.String(60), nullable=False)
+    detail = db.Column(db.String(500), nullable=False)
+    date_heure = db.Column(db.DateTime(timezone=True), nullable=False, default=maintenant_utc)
+
+    auteur = db.relationship("Personnel")

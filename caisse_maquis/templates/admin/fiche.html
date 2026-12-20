@@ -1,0 +1,104 @@
+{% extends "layout_app.html" %}
+{% from "_ui.html" import icon, ecart, statut_ticket with context %}
+{% from "admin/_outils.html" import choix_periode with context %}
+{% set actif = 'equipe' %}
+{% block title %}{{ personne.nom }}{% endblock %}
+{% block sous_titre %}Fiche de {{ personne.nom }}{% endblock %}
+{% block content %}
+<div class="page-head reveal">
+  <div>
+    <p class="eyebrow"><a href="{{ url_for('admin.equipe') }}" style="color:inherit">{{ icon('arrow-left') }} Équipe</a></p>
+    <h1>{{ personne.nom }}</h1>
+    <p class="intro">{{ 'Caissier' if personne.role == 'CAISSIER' else 'Serveuse' }} depuis le {{ personne.cree_le.strftime('%d/%m/%Y') }}{{ ' · compte désactivé' if not personne.actif }}. Période du {{ du.strftime('%d/%m') }} au {{ au.strftime('%d/%m/%Y') }}.</p>
+  </div>
+</div>
+
+{{ choix_periode('admin.fiche_personnel', du, au, raccourcis, {'personnel_id': personne.id_personnel}) }}
+
+{% if perf %}
+<section class="metrics">
+  <article class="metric metric-feature reveal">
+    <div class="metric-top"><span>Ventes servies</span><span class="metric-icon">{{ icon('trend') }}</span></div>
+    <strong>{{ perf.chiffre|fcfa }}</strong>
+    <small>{{ perf.part }} % des ventes du maquis · rang {{ perf.rang }}</small>
+  </article>
+  <article class="metric is-green reveal">
+    <div class="metric-top"><span>Marge apportée</span><span class="metric-icon">{{ icon('coins') }}</span></div>
+    <strong>{{ perf.marge|fcfa }}</strong>
+    <small>{{ perf.tickets }} tickets · {{ perf.articles }} articles</small>
+  </article>
+  <article class="metric reveal">
+    <div class="metric-top"><span>Panier moyen</span><span class="metric-icon">{{ icon('cart') }}</span></div>
+    <strong>{{ perf.panier|fcfa }}</strong>
+    <small>{{ perf.articles_ticket }} articles par ticket</small>
+  </article>
+  <article class="metric {{ 'is-red' if perf.annules else 'is-gold' }} reveal">
+    <div class="metric-top"><span>Tickets annulés</span><span class="metric-icon">{{ icon('x') }}</span></div>
+    <strong>{{ perf.annules }}</strong>
+    <small>{{ perf.montant_annule|fcfa }} au total</small>
+  </article>
+</section>
+
+<div class="grid-3">
+  <section class="panel reveal">
+    <div class="panel-head"><div class="panel-title"><span class="panel-icon">{{ icon('chart') }}</span><div><h2>Ventes par jour</h2><p>14 derniers jours de la période.</p></div></div></div>
+    <div class="chart">
+      {% for j in jours %}
+        <div class="chart-col" title="{{ j.date }} · {{ j.montant|fcfa }}">
+          <div class="chart-bar-wrap"><div class="chart-bar" style="height:{{ [j.hauteur, 2]|max }}%;--i:{{ loop.index0 }}"><span>{{ (j.montant / 1000)|round(1) if j.montant >= 1000 else j.montant|int }}{{ 'k' if j.montant >= 1000 }}</span></div></div>
+          <small>{{ j.libelle }}</small>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+  <section class="panel reveal">
+    <div class="panel-head"><div class="panel-title"><span class="panel-icon is-gold">{{ icon('sparkles') }}</span><div><h2>En résumé</h2></div></div></div>
+    <div class="kpis">
+      <div><small>Services</small><strong>{{ perf.services }}</strong></div>
+      <div><small>Par service</small><strong>{{ perf.par_service|fcfa }}</strong></div>
+      <div><small>Heures pointées</small><strong>{{ perf.heures_pointees }} h</strong></div>
+      <div><small>Ventes par heure</small><strong>{{ perf.par_heure|fcfa if perf.par_heure is not none else '—' }}</strong></div>
+      <div><small>Meilleure heure</small><strong>{{ '%d h'|format(perf.meilleure_heure) if perf.meilleure_heure is not none else '—' }}</strong></div>
+    </div>
+    <h3 style="margin:16px 0 8px;font-size:.9rem">Ce qu’elle vend le plus</h3>
+    <div class="list">
+      {% for nom, q in perf.top_produits %}<div class="list-row"><span class="grow"><strong>{{ nom }}</strong></span><span class="pill pill-muted">× {{ q }}</span></div>{% endfor %}
+    </div>
+  </section>
+</div>
+{% else %}
+  <section class="panel reveal"><div class="empty-state">{{ icon('chart') }}<strong>Aucun ticket servi sur cette période</strong></div></section>
+{% endif %}
+
+{% if caissier %}
+<section class="panel reveal" style="margin-top:18px">
+  <div class="panel-head"><div class="panel-title"><span class="panel-icon">{{ icon('key') }}</span><div><h2>À la caisse</h2><p>Sessions ouvertes sur la période.</p></div></div></div>
+  <div class="kpis">
+    <div><small>Sessions</small><strong>{{ caissier.sessions }}</strong></div>
+    <div><small>Heures de caisse</small><strong>{{ caissier.heures }} h</strong></div>
+    <div><small>Encaissé</small><strong>{{ caissier.encaisse|fcfa }}</strong></div>
+    <div><small>Écarts cumulés</small><strong>{{ ecart(caissier.ecart) }}</strong></div>
+    <div><small>Sessions avec écart</small><strong>{{ caissier.sessions_avec_ecart }}</strong></div>
+    <div><small>Dépenses saisies</small><strong>{{ caissier.depenses|fcfa }}</strong></div>
+    <div><small>Pertes déclarées</small><strong>{{ caissier.pertes }} unités</strong></div>
+  </div>
+</section>
+{% endif %}
+
+<section class="panel reveal" style="margin-top:18px">
+  <div class="panel-head"><div class="panel-title"><span class="panel-icon">{{ icon('ticket') }}</span><div><h2>Derniers tickets servis</h2><p>Les 40 plus récents de la période.</p></div></div>
+    <a class="btn btn-sm btn-ghost" href="{{ url_for('admin.activite', du=du.isoformat(), au=au.isoformat(), serveuse=personne.id_personnel) }}">Gérer</a></div>
+  {% if tickets %}
+  <div class="table-wrap"><table class="data">
+    <thead><tr><th>Ticket</th><th>Heure</th><th>Statut</th><th class="num">Montant</th></tr></thead>
+    <tbody>
+      {% for t, montant in tickets %}
+        <tr><td><strong>N° {{ '%03d'|format(t.numero_ticket) }}</strong>{% if t.libelle %}<small>{{ t.libelle }}</small>{% endif %}</td>
+            <td>{{ t.heure_commande.strftime('%d/%m %H:%M') }}</td><td>{{ statut_ticket(t.statut_paiement) }}</td>
+            <td class="num">{{ montant|fcfa }}<small>{{ t.lignes|sum(attribute='quantite') }} article{{ 's' if t.lignes|sum(attribute='quantite') > 1 }}</small></td></tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="hint">Aucun ticket.</p>{% endif %}
+</section>
+{% endblock %}

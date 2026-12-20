@@ -1,5 +1,6 @@
 {% extends "layout_app.html" %}
 {% from "_ui.html" import icon, ecart, pill_session with context %}
+{% from "admin/_outils.html" import delta, heures_graph with context %}
 {% set actif = 'rapports' %}
 {% block title %}Rapports{% endblock %}
 {% block sous_titre %}Rapports &amp; analyses{% endblock %}
@@ -30,12 +31,12 @@
   <article class="metric metric-feature reveal" style="--i:0">
     <div class="metric-top"><span>Chiffre d’affaires</span><span class="metric-icon">{{ icon('trend') }}</span></div>
     <strong data-countup="{{ analyse.chiffre|int }}">{{ analyse.chiffre|fcfa }}</strong>
-    <small>{{ analyse.tickets }} ticket{{ 's' if analyse.tickets > 1 }} · panier moyen {{ (analyse.chiffre / analyse.tickets if analyse.tickets else 0)|fcfa }}</small>
+    <small>{{ delta(comparaison.evolution.chiffre, 'Par rapport à la période précédente') }} · {{ analyse.tickets }} ticket{{ 's' if analyse.tickets > 1 }} · panier {{ comparaison.actuel.panier|fcfa }}</small>
   </article>
   <article class="metric is-green reveal" style="--i:1">
     <div class="metric-top"><span>Marge brute estimée</span><span class="metric-icon">{{ icon('coins') }}</span></div>
     <strong data-countup="{{ analyse.benefice|int }}">{{ analyse.benefice|fcfa }}</strong>
-    <small>Ventes − coût d’achat ({{ analyse.cout|fcfa }})</small>
+    <small>{{ delta(comparaison.evolution.marge, 'Par rapport à la période précédente') }} · {{ comparaison.actuel.taux_marge }} % des ventes</small>
   </article>
   <article class="metric is-red reveal" style="--i:2">
     <div class="metric-top"><span>Dépenses &amp; pertes</span><span class="metric-icon">{{ icon('minus') }}</span></div>
@@ -49,6 +50,100 @@
   </article>
 </section>
 
+
+<section class="panel reveal" style="margin-bottom:18px">
+  <div class="panel-head"><div class="panel-title"><span class="panel-icon">{{ icon('trend') }}</span><div><h2>Comparé à la période précédente</h2><p>Même nombre de jours, juste avant.</p></div></div></div>
+  <div class="kpis">
+    <div><small>Chiffre d’affaires</small><strong>{{ comparaison.actuel.chiffre|fcfa }}</strong> {{ delta(comparaison.evolution.chiffre) }}<small>avant : {{ comparaison.precedent.chiffre|fcfa }}</small></div>
+    <div><small>Tickets</small><strong>{{ comparaison.actuel.tickets }}</strong> {{ delta(comparaison.evolution.tickets) }}<small>avant : {{ comparaison.precedent.tickets }}</small></div>
+    <div><small>Panier moyen</small><strong>{{ comparaison.actuel.panier|fcfa }}</strong> {{ delta(comparaison.evolution.panier) }}<small>avant : {{ comparaison.precedent.panier|fcfa }}</small></div>
+    <div><small>Marge</small><strong>{{ comparaison.actuel.marge|fcfa }}</strong> {{ delta(comparaison.evolution.marge) }}<small>avant : {{ comparaison.precedent.marge|fcfa }}</small></div>
+    <div><small>Articles vendus</small><strong>{{ comparaison.actuel.articles|nombre }}</strong><small>avant : {{ comparaison.precedent.articles|nombre }}</small></div>
+    <div><small>Payé en Mobile Money</small><strong>{{ paiements.part_om }} %</strong><small>cash {{ paiements.cash|fcfa }} · OM {{ paiements.om|fcfa }}</small></div>
+    <div><small>Avoirs donnés</small><strong>{{ paiements.avoirs_crees|fcfa }}</strong><small>dont {{ paiements.avoirs_en_attente|fcfa }} pas encore repris</small></div>
+  </div>
+</section>
+
+<section class="panel reveal" id="equipe" style="margin-bottom:18px">
+  <div class="panel-head"><div class="panel-title"><span class="panel-icon">{{ icon('users') }}</span><div><h2>Performance des serveuses</h2><p>Chaque ticket compte pour la personne qui l’a servi. Appuie sur un nom pour sa fiche.</p></div></div></div>
+  {% if serveuses %}
+  <div class="table-wrap"><table class="data">
+    <thead><tr><th>#</th><th>Serveuse</th><th class="num">Ventes</th><th class="num">Part</th><th class="num">Tickets</th><th class="num">Panier</th><th class="num">Art./ticket</th><th class="num">Marge</th><th class="num">Par service</th><th class="num">Par heure</th><th class="num">Annulés</th><th>Vend le plus</th></tr></thead>
+    <tbody>
+      {% for f in serveuses %}
+        <tr>
+          <td><span class="rank {{ 'is-1' if f.rang == 1 }}">{{ f.rang }}</span></td>
+          <td><a href="{{ url_for('admin.fiche_personnel', personnel_id=f.personne.id_personnel, du=du.isoformat(), au=au.isoformat()) }}" style="color:inherit"><strong>{{ f.personne.nom }}</strong></a><small>{{ f.services }} service{{ 's' if f.services > 1 }}{% if f.heures_pointees %} · {{ f.heures_pointees }} h pointées{% endif %}</small></td>
+          <td class="num"><strong>{{ f.chiffre|fcfa }}</strong></td>
+          <td class="num">{{ f.part }} %</td>
+          <td class="num">{{ f.tickets }}</td>
+          <td class="num">{{ f.panier|fcfa }}</td>
+          <td class="num">{{ f.articles_ticket }}</td>
+          <td class="num">{{ f.marge|fcfa }}</td>
+          <td class="num">{{ f.par_service|fcfa }}</td>
+          <td class="num">{{ f.par_heure|fcfa if f.par_heure is not none else '—' }}</td>
+          <td class="num">{% if f.annules %}<span class="gap-bad">{{ f.annules }}</span><small>{{ f.montant_annule|fcfa }}</small>{% else %}0{% endif %}</td>
+          <td><small>{% for nom, q in f.top_produits %}{{ nom }} ×{{ q }}{{ ', ' if not loop.last }}{% endfor %}</small></td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  <p class="hint" style="margin-top:8px">{{ icon('info') }} « Par heure » utilise les heures pointées la nuit. Le jour, le caissier sert lui-même et apparaît ici aussi.</p>
+  {% else %}<div class="empty-state">{{ icon('users') }}<strong>Aucune vente sur la période</strong></div>{% endif %}
+</section>
+
+<div class="grid-2" style="margin-bottom:18px">
+  <section class="panel reveal">
+    <div class="panel-head"><div class="panel-title"><span class="panel-icon is-gold">{{ icon('clock') }}</span><div><h2>Ventes par heure</h2><p>{% if temps.pointe %}Pic à {{ temps.pointe.heure }} h : {{ temps.pointe.chiffre|fcfa }} ({{ temps.pointe.tickets }} tickets).{% else %}Aucune vente.{% endif %}</p></div></div></div>
+    {{ heures_graph(temps) }}
+  </section>
+  <section class="panel reveal">
+    <div class="panel-head"><div class="panel-title"><span class="panel-icon is-gold">{{ icon('chart') }}</span><div><h2>Jours de la semaine</h2><p>Moyenne par jour ouvert{% if temps.meilleur_jour %} · le meilleur : {{ temps.meilleur_jour.jour|lower }}{% endif %}.</p></div></div></div>
+    <div class="bar-list">
+      {% for j in temps.jours %}
+        <div class="bar-item"><div class="bar-item-top"><span>{{ j.jour }} <small>{{ j.nb_jours }} j</small></span><span>{{ j.moyenne|fcfa }} <small>/ jour</small></span></div>
+        <div class="bar-track"><i style="width:{{ j.largeur }}%;--i:{{ loop.index0 }}"></i></div></div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+
+<section class="panel reveal" style="margin-bottom:18px">
+  <div class="panel-head"><div class="panel-title"><span class="panel-icon">{{ icon('key') }}</span><div><h2>Caissiers</h2><p>Sessions ouvertes sur la période.</p></div></div></div>
+  {% if perf_caissiers %}
+  <div class="table-wrap"><table class="data">
+    <thead><tr><th>Caissier</th><th class="num">Sessions</th><th class="num">Heures</th><th class="num">Encaissé</th><th class="num">Écarts cumulés</th><th class="num">Sessions avec écart</th><th class="num">Dépenses</th><th class="num">Pertes</th></tr></thead>
+    <tbody>
+      {% for c in perf_caissiers %}
+        <tr>
+          <td><a href="{{ url_for('admin.fiche_personnel', personnel_id=c.personne.id_personnel, du=du.isoformat(), au=au.isoformat()) }}" style="color:inherit"><strong>{{ c.personne.nom }}</strong></a></td>
+          <td class="num">{{ c.sessions }}</td><td class="num">{{ c.heures }} h</td><td class="num">{{ c.encaisse|fcfa }}</td>
+          <td class="num">{{ ecart(c.ecart) }}</td><td class="num">{{ c.sessions_avec_ecart }}</td>
+          <td class="num">{{ c.depenses|fcfa }}</td><td class="num">{{ c.pertes }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="hint">Aucune session sur la période.</p>{% endif %}
+</section>
+
+<div class="grid-2" style="margin-bottom:18px">
+  <section class="panel reveal">
+    <div class="panel-head"><div class="panel-title"><span class="panel-icon is-red">{{ icon('box') }}</span><div><h2>Produits qui dorment</h2><p>En stock mais pas vendus sur la période · {{ stock.valeur_dormante|fcfa }} immobilisés.</p></div></div></div>
+    <div class="list">
+      {% for d in stock.dormants[:12] %}<div class="list-row"><span class="grow"><strong>{{ d.produit.nom }}</strong><small>{{ d.produit.quantite_en_stock }} en stock</small></span><span class="amount">{{ d.valeur|fcfa }}</span></div>
+      {% else %}<p class="hint">Tout ce qui est en stock s’est vendu.</p>{% endfor %}
+    </div>
+  </section>
+  <section class="panel reveal">
+    <div class="panel-head"><div class="panel-title"><span class="panel-icon is-gold">{{ icon('truck') }}</span><div><h2>À racheter</h2><p>Au rythme de la période, moins de 3 jours de stock.</p></div></div></div>
+    <div class="list">
+      {% for c in stock.a_commander %}<div class="list-row"><span class="grow"><strong>{{ c.produit.nom }}</strong><small>{{ c.produit.quantite_en_stock }} en stock · {{ c.par_jour }} vendus par jour</small></span><span class="pill {{ 'pill-bad' if c.jours_restants < 1 else 'pill-wait' }}">{{ c.jours_restants }} j</span></div>
+      {% else %}<p class="hint">Rien d’urgent.</p>{% endfor %}
+    </div>
+    <p class="hint" style="margin-top:10px">Stock au prix d’achat : {{ stock.valeur_achat|fcfa }} · au prix de vente : {{ stock.valeur_vente|fcfa }}</p>
+  </section>
+</div>
 <div class="grid-2">
   <section class="panel reveal">
     <div class="panel-head"><div class="panel-title"><span class="panel-icon">{{ icon('box') }}</span><div><h2>Ventes par produit</h2><p>Quantités, montants et marge.</p></div></div></div>
@@ -72,11 +167,11 @@
       </div>
     </section>
     <section class="panel reveal">
-      <div class="panel-head"><div class="panel-title"><span class="panel-icon">{{ icon('users') }}</span><div><h2>Par caissier</h2></div></div></div>
+      <div class="panel-head"><div class="panel-title"><span class="panel-icon is-red">{{ icon('wallet') }}</span><div><h2>Dépenses par motif</h2></div></div></div>
       <div class="list">
-        {% for nom, v in caissiers %}
-          <div class="list-row"><span class="avatar">{{ nom[:1]|upper }}</span><span class="grow"><strong>{{ nom }}</strong><small>{{ v.tickets }} tickets</small></span><span class="amount">{{ v.montant|fcfa }}</span></div>
-        {% else %}<p class="hint">Aucune donnée.</p>{% endfor %}
+        {% for motif, montant in depenses_motif %}
+          <div class="list-row"><span class="grow"><strong>{{ motif }}</strong></span><span class="amount">−{{ montant|fcfa }}</span></div>
+        {% else %}<p class="hint">Aucune dépense.</p>{% endfor %}
       </div>
     </section>
   </div>

@@ -1,0 +1,118 @@
+{% extends "layout_app.html" %}
+{% from "_ui.html" import icon, csrf with context %}
+{% set actif = 'equipe' %}
+{% block title %}Équipe{% endblock %}
+{% block sous_titre %}Équipe{% endblock %}
+{% block content %}
+<div class="page-head reveal">
+  <div>
+    <p class="eyebrow">Équipe</p>
+    <h1>Caissiers et serveuses</h1>
+    <p class="intro">Renomme, active ou désactive chaque membre, et ouvre sa fiche pour voir ses performances. Chiffres des 30 derniers jours.</p>
+  </div>
+</div>
+
+<div class="grid-2">
+  <section class="panel reveal">
+    <div class="panel-head">
+      <div class="panel-title"><span class="panel-icon">{{ icon('users') }}</span><div><h2>Serveuses</h2><p>Sans compte : le caissier pointe leur présence la nuit.</p></div></div>
+      <span class="count">{{ serveuses|length }}</span>
+    </div>
+    <form method="post" action="{{ url_for('admin.creer_serveuse') }}" class="form-row" style="margin-bottom:16px" data-loading>
+      {{ csrf() }}
+      <input name="nom" maxlength="100" placeholder="Nom de la serveuse" required aria-label="Nom de la serveuse">
+      <button type="submit" class="btn">{{ icon('plus') }} Ajouter</button>
+    </form>
+    <div class="list">
+      {% for s in serveuses %}
+        {% set p = perf.get(s.id_personnel) %}
+        <div class="list-row {{ 'is-off' if not s.actif }}">
+          <span class="avatar avatar-soft">{{ s.nom[:1]|upper }}</span>
+          <a class="grow" href="{{ url_for('admin.fiche_personnel', personnel_id=s.id_personnel) }}" style="color:inherit;text-decoration:none">
+            <strong>{{ s.nom }}</strong>
+            <small>{% if p %}{{ p.chiffre|fcfa }} · {{ p.tickets }} tickets · panier {{ p.panier|fcfa }}{% else %}Aucune vente sur 30 jours{% endif %}</small>
+          </a>
+          <span class="row-actions">
+            <button type="button" class="btn btn-icon btn-sm btn-ghost" title="Renommer" aria-label="Renommer {{ s.nom }}" data-modal-form="#nom-modal"
+                    data-action="{{ url_for('admin.renommer_personnel', personnel_id=s.id_personnel) }}" data-valeurs='{{ {"nom": s.nom, "ancien": s.nom}|tojson }}'>{{ icon('user') }}</button>
+            <form method="post" action="{{ url_for('admin.basculer_serveuse', personnel_id=s.id_personnel) }}">
+              {{ csrf() }}<button class="btn btn-icon btn-sm {{ 'btn-soft-danger' if s.actif else 'btn-success' }}" title="{{ 'Désactiver' if s.actif else 'Activer' }}" aria-label="{{ 'Désactiver' if s.actif else 'Activer' }} {{ s.nom }}">{{ icon('power') }}</button>
+            </form>
+          </span>
+        </div>
+      {% else %}
+        <div class="empty-state">{{ icon('users') }}<strong>Aucune serveuse</strong></div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="panel reveal">
+    <div class="panel-head">
+      <div class="panel-title"><span class="panel-icon">{{ icon('key') }}</span><div><h2>Caissiers</h2><p>Eux seuls ouvrent une session de caisse. Ils se connectent avec leur nom.</p></div></div>
+      <span class="count">{{ caissiers|length }}</span>
+    </div>
+    <form method="post" action="{{ url_for('admin.creer_caissier') }}" class="form-row" style="margin-bottom:16px" data-loading>
+      {{ csrf() }}
+      <input name="nom" maxlength="100" placeholder="Nom du caissier" required aria-label="Nom du caissier">
+      <input name="mot_de_passe" type="password" minlength="8" placeholder="Mot de passe (8 car. min.)" required autocomplete="new-password" aria-label="Mot de passe">
+      <button type="submit" class="btn">{{ icon('plus') }} Créer</button>
+    </form>
+    <div class="list">
+      {% for c in caissiers %}
+        {% set pc = perf_caissiers.get(c.id_personnel) %}
+        <div class="list-row {{ 'is-off' if not c.actif }}">
+          <span class="avatar">{{ c.nom[:1]|upper }}</span>
+          <a class="grow" href="{{ url_for('admin.fiche_personnel', personnel_id=c.id_personnel) }}" style="color:inherit;text-decoration:none">
+            <strong>{{ c.nom }}</strong>
+            <small>{% if pc %}{{ pc.sessions }} session{{ 's' if pc.sessions > 1 }} · encaissé {{ pc.encaisse|fcfa }} · écarts {{ pc.ecart|fcfa }}{% else %}Aucune session sur 30 jours{% endif %}</small>
+          </a>
+          <span class="row-actions">
+            <button type="button" class="btn btn-icon btn-sm btn-ghost" title="Renommer" aria-label="Renommer {{ c.nom }}" data-modal-form="#nom-modal"
+                    data-action="{{ url_for('admin.renommer_personnel', personnel_id=c.id_personnel) }}" data-valeurs='{{ {"nom": c.nom, "ancien": c.nom}|tojson }}'>{{ icon('user') }}</button>
+            <button type="button" class="btn btn-icon btn-sm btn-ghost" title="Nouveau mot de passe" aria-label="Nouveau mot de passe pour {{ c.nom }}" data-reset-password
+                    data-action="{{ url_for('admin.reinitialiser_mot_de_passe', personnel_id=c.id_personnel) }}" data-nom="{{ c.nom }}">{{ icon('lock') }}</button>
+            <form method="post" action="{{ url_for('admin.basculer_caissier', personnel_id=c.id_personnel) }}" {% if c.actif %}data-confirm="Désactiver le compte de {{ c.nom }} ? Il ne pourra plus se connecter."{% endif %}>
+              {{ csrf() }}<button class="btn btn-icon btn-sm {{ 'btn-soft-danger' if c.actif else 'btn-success' }}" title="{{ 'Désactiver' if c.actif else 'Activer' }}" aria-label="{{ 'Désactiver' if c.actif else 'Activer' }} {{ c.nom }}">{{ icon('power') }}</button>
+            </form>
+          </span>
+        </div>
+      {% else %}
+        <div class="empty-state">{{ icon('key') }}<strong>Aucun caissier</strong><span>Crée un compte pour ouvrir la caisse.</span></div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+
+<div class="modal" id="nom-modal" hidden>
+  <div class="modal-backdrop" data-close></div>
+  <form method="post" class="modal-card" role="dialog" aria-modal="true" aria-labelledby="nom-title" style="width:min(440px,100%)" data-loading>
+    {{ csrf() }}
+    <div class="modal-head">
+      <div class="panel-title"><span class="panel-icon">{{ icon('user') }}</span><div><h2 id="nom-title">Renommer</h2><p class="hint">Nom actuel : <b data-modal-texte="ancien"></b></p></div></div>
+      <button type="button" class="modal-close" data-close aria-label="Fermer">{{ icon('x') }}</button>
+    </div>
+    <label>Nouveau nom<input name="nom" maxlength="100" required></label>
+    <p class="hint">Un caissier se connecte avec son nom : préviens-le du changement.</p>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-ghost" data-close>Annuler</button>
+      <button type="submit" class="btn">{{ icon('check') }} Enregistrer</button>
+    </div>
+  </form>
+</div>
+
+<div class="modal" id="reset-modal" hidden>
+  <div class="modal-backdrop" data-close></div>
+  <form method="post" class="modal-card" role="dialog" aria-modal="true" aria-labelledby="reset-title" style="width:min(440px,100%)" data-loading>
+    {{ csrf() }}
+    <div class="modal-head">
+      <div class="panel-title"><span class="panel-icon">{{ icon('lock') }}</span><div><h2 id="reset-title">Nouveau mot de passe</h2><p class="hint">Pour <b data-reset-nom></b></p></div></div>
+      <button type="button" class="modal-close" data-close aria-label="Fermer">{{ icon('x') }}</button>
+    </div>
+    <label>Mot de passe<input name="mot_de_passe" type="password" minlength="8" required autocomplete="new-password" placeholder="8 caractères minimum"></label>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-ghost" data-close>Annuler</button>
+      <button type="submit" class="btn">{{ icon('check') }} Enregistrer</button>
+    </div>
+  </form>
+</div>
+{% endblock %}
