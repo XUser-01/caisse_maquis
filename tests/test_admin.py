@@ -211,3 +211,19 @@ def test_retour_vers_un_autre_site_ignore(client, maquis):
     reponse = client.post(f"/administration/pertes/{maquis['perte']}/supprimer",
                           data={"retour": "//exemple.com/piege"})
     assert reponse.headers["Location"].startswith("/administration/activite")
+
+
+def test_benefice_net_du_jour(app, maquis):
+    fin = datetime.now(timezone.utc) + timedelta(hours=1)
+    debut = fin - timedelta(days=1)
+    b = statistiques.bilan(debut, fin)
+    # ventes 9300, achats : 7 Castel × 750 + 1 Poulma × 1667 = 6917 → brut 2383
+    assert int(b["marge"]) == 2383
+    # dépense 1000, perte 2 Castel × 750 = 1500
+    assert (int(b["depenses"]), int(b["pertes"]), int(b["benefice_net"])) == (1000, 1500, -117)
+
+
+def test_tableau_de_bord_montre_le_benefice(client, maquis):
+    connecter_admin(client, maquis)
+    page = client.get("/administration/").get_data(as_text=True)
+    assert "Bénéfice aujourd’hui" in page

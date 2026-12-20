@@ -52,15 +52,31 @@ def resume_ventes(commandes):
     }
 
 
+def charges(debut, fin):
+    """Dépenses de caisse et valeur des pertes de stock (au prix d'achat) sur la période."""
+    depenses = db.session.scalars(select(Depense).where(Depense.date_heure >= debut, Depense.date_heure < fin)).all()
+    pertes = db.session.scalars(select(Perte).where(Perte.date_heure >= debut, Perte.date_heure < fin)).all()
+    return (sum((d.montant for d in depenses), ZERO),
+            sum((p.quantite * (p.produit.prix_achat or p.produit.prix_actuel) for p in pertes), ZERO))
+
+
+def bilan(debut, fin):
+    """Ventes, bénéfice brut (ventes − prix d'achat) et bénéfice net (− dépenses − pertes)."""
+    resume = resume_ventes(commandes_periode(debut, fin))
+    depenses, pertes = charges(debut, fin)
+    resume.update(depenses=depenses, pertes=pertes, benefice_net=resume["marge"] - depenses - pertes)
+    return resume
+
+
 def comparaison(debut, fin):
     """Résumé de la période et de la période précédente de même durée."""
     duree = fin - debut
-    actuel = resume_ventes(commandes_periode(debut, fin))
-    precedent = resume_ventes(commandes_periode(debut - duree, debut))
+    actuel = bilan(debut, fin)
+    precedent = bilan(debut - duree, debut)
     return {
         "actuel": actuel, "precedent": precedent,
         "evolution": {cle: variation(actuel[cle], precedent[cle])
-                      for cle in ("chiffre", "tickets", "panier", "marge")},
+                      for cle in ("chiffre", "tickets", "panier", "marge", "benefice_net")},
     }
 
 

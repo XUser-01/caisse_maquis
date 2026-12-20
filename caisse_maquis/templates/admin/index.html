@@ -24,14 +24,14 @@
     <small>{{ delta(jour.evolution.chiffre, 'Par rapport à hier') }} vs hier · {{ jour.actuel.tickets }} ticket{{ 's' if jour.actuel.tickets > 1 }}</small>
   </article>
   <article class="metric is-green reveal" style="--i:1">
-    <div class="metric-top"><span>Marge aujourd’hui</span><span class="metric-icon">{{ icon('coins') }}</span></div>
-    <strong data-countup="{{ jour.actuel.marge|int }}">{{ jour.actuel.marge|fcfa }}</strong>
-    <small>{{ jour.actuel.taux_marge }} % des ventes · panier moyen {{ jour.actuel.panier|fcfa }}</small>
+    <div class="metric-top"><span>Bénéfice aujourd’hui</span><span class="metric-icon">{{ icon('coins') }}</span></div>
+    <strong data-countup="{{ jour.actuel.benefice_net|int }}">{{ jour.actuel.benefice_net|fcfa }}</strong>
+    <small>Ventes − prix d’achat {{ (jour.actuel.chiffre - jour.actuel.marge)|fcfa }}{% if jour.actuel.depenses %} − dépenses {{ jour.actuel.depenses|fcfa }}{% endif %}{% if jour.actuel.pertes %} − pertes {{ jour.actuel.pertes|fcfa }}{% endif %}</small>
   </article>
   <article class="metric reveal" style="--i:2">
     <div class="metric-top"><span>Ventes sur 7 jours</span><span class="metric-icon">{{ icon('chart') }}</span></div>
     <strong data-countup="{{ semaine.actuel.chiffre|int }}">{{ semaine.actuel.chiffre|fcfa }}</strong>
-    <small>{{ delta(semaine.evolution.chiffre, 'Par rapport aux 7 jours d’avant') }} vs 7 jours d’avant · marge {{ semaine.actuel.marge|fcfa }}</small>
+    <small>{{ delta(semaine.evolution.chiffre, 'Par rapport aux 7 jours d’avant') }} vs 7 jours d’avant · bénéfice {{ semaine.actuel.benefice_net|fcfa }}</small>
   </article>
   <article class="metric {{ 'is-red' if stock_bas else 'is-gold' }} reveal" style="--i:3">
     <div class="metric-top"><span>Stock</span><span class="metric-icon">{{ icon('box') }}</span></div>
@@ -53,7 +53,7 @@
     {% if en_attente %}<a class="is-warn" href="{{ url_for('admin.activite', statut='EN_ATTENTE', du=en_attente[0].heure_commande.date().isoformat()) }}">{{ icon('ticket') }}<span class="grow"><strong>{{ en_attente|length }} ticket{{ 's' if en_attente|length > 1 }} pas encore encaissé{{ 's' if en_attente|length > 1 }}</strong><small> · le plus ancien depuis le {{ en_attente[0].heure_commande.strftime('%d/%m à %H:%M') }}</small></span>{{ icon('arrow-right') }}</a>{% endif %}
     {% if stock.a_commander %}<a class="is-warn" href="{{ url_for('admin.produits') }}">{{ icon('truck') }}<span class="grow"><strong>À racheter bientôt :</strong> {% for c in stock.a_commander[:4] %}{{ c.produit.nom }} ({{ c.jours_restants }} j){{ ', ' if not loop.last }}{% endfor %}</span>{{ icon('arrow-right') }}</a>{% endif %}
     {% if stock_bas %}<a class="is-warn" href="{{ url_for('admin.produits') }}">{{ icon('box') }}<span class="grow"><strong>Stock bas ({{ stock_bas|length }}) :</strong> {{ stock_bas|map(attribute='nom')|join(', ')|truncate(90) }}</span>{{ icon('arrow-right') }}</a>{% endif %}
-    {% if sans_prix_achat %}<a class="is-warn" href="{{ url_for('admin.produits') }}">{{ icon('coins') }}<span class="grow"><strong>{{ sans_prix_achat }} produit{{ 's' if sans_prix_achat > 1 }} sans prix d’achat</strong><small> · la marge est incomplète</small></span>{{ icon('arrow-right') }}</a>{% endif %}
+    {% if sans_prix_achat %}<a class="is-warn" href="{{ url_for('admin.produits') }}">{{ icon('coins') }}<span class="grow"><strong>{{ sans_prix_achat }} produit{{ 's' if sans_prix_achat > 1 }} sans prix d’achat</strong><small> · le bénéfice affiché est trop haut</small></span>{{ icon('arrow-right') }}</a>{% endif %}
     {% if passations_ecart %}<a class="is-warn" href="#passations">{{ icon('handshake') }}<span class="grow"><strong>{{ passations_ecart|length }} passation{{ 's' if passations_ecart|length > 1 }} avec écart</strong></span>{{ icon('arrow-right') }}</a>{% endif %}
   </div>
   {% endif %}

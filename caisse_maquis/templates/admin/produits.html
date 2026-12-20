@@ -30,14 +30,14 @@
   <div class="panel-head">
     <div class="panel-title"><span class="panel-icon">{{ icon('box') }}</span><div><h2>Catalogue</h2><p>Appuie sur une catégorie pour l’ouvrir, ou cherche un produit.</p></div></div>
   </div>
-  {% if sans_prix_achat %}<p class="hint" style="margin:-6px 0 14px">{{ icon('info') }} {{ sans_prix_achat }} produit{{ 's' if sans_prix_achat > 1 }} actif{{ 's' if sans_prix_achat > 1 }} sans prix d’achat : renseigne-le pour une marge exacte.</p>{% endif %}
+  {% if sans_prix_achat %}<p class="hint" style="margin:-6px 0 14px">{{ icon('info') }} {{ sans_prix_achat }} produit{{ 's' if sans_prix_achat > 1 }} actif{{ 's' if sans_prix_achat > 1 }} sans prix d’achat : renseigne-le pour un bénéfice exact.</p>{% endif %}
   {% if produits %}
     <div class="champ-icone" style="margin-bottom:4px">{{ icon('search') }}<input type="search" placeholder="Chercher un produit…" data-filter=".product-edit" data-search-shortcut></div>
     <p class="hint" data-filter-empty hidden>Aucun produit ne correspond.</p>
   {% endif %}
   {% for categorie, liste in groupes %}
     <details class="cat-group">
-      <summary>{{ icon('box') }} {{ categorie }} <span class="count">{{ liste|length }}</span></summary>
+      <summary>{{ categorie }} <span class="count">{{ liste|length }}</span></summary>
       <div class="list">
         {% for produit in liste %}
           <div class="product-edit-wrap" style="display:grid;gap:6px">

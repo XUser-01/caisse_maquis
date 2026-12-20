@@ -9,7 +9,7 @@
   <div>
     <p class="eyebrow">Analyse</p>
     <h1>Rapports du {{ du.strftime('%d/%m/%Y') }}{% if au != du %} au {{ au.strftime('%d/%m/%Y') }}{% endif %}</h1>
-    <p class="intro">Chiffre d’affaires, marge, dépenses, pertes et performance de l’équipe sur la période choisie.</p>
+    <p class="intro">Chiffre d’affaires, bénéfice, dépenses, pertes et performance de l’équipe sur la période choisie.</p>
   </div>
   <a class="btn btn-brown" href="{{ url_for('admin.rapports_csv', du=du.isoformat(), au=au.isoformat()) }}">{{ icon('receipt') }} Exporter en CSV (Excel)</a>
 </div>
@@ -34,9 +34,9 @@
     <small>{{ delta(comparaison.evolution.chiffre, 'Par rapport à la période précédente') }} · {{ analyse.tickets }} ticket{{ 's' if analyse.tickets > 1 }} · panier {{ comparaison.actuel.panier|fcfa }}</small>
   </article>
   <article class="metric is-green reveal" style="--i:1">
-    <div class="metric-top"><span>Marge brute estimée</span><span class="metric-icon">{{ icon('coins') }}</span></div>
+    <div class="metric-top"><span>Bénéfice brut</span><span class="metric-icon">{{ icon('coins') }}</span></div>
     <strong data-countup="{{ analyse.benefice|int }}">{{ analyse.benefice|fcfa }}</strong>
-    <small>{{ delta(comparaison.evolution.marge, 'Par rapport à la période précédente') }} · {{ comparaison.actuel.taux_marge }} % des ventes</small>
+    <small>{{ delta(comparaison.evolution.marge, 'Par rapport à la période précédente') }} · ventes − prix d’achat · {{ comparaison.actuel.taux_marge }} % des ventes</small>
   </article>
   <article class="metric is-red reveal" style="--i:2">
     <div class="metric-top"><span>Dépenses &amp; pertes</span><span class="metric-icon">{{ icon('minus') }}</span></div>
@@ -44,9 +44,9 @@
     <small>Dépenses {{ total_depenses|fcfa }} · pertes {{ valeur_pertes|fcfa }}</small>
   </article>
   <article class="metric {{ 'is-green' if resultat_net >= 0 else 'is-red' }} reveal" style="--i:3">
-    <div class="metric-top"><span>Résultat net estimé</span><span class="metric-icon">{{ icon('sparkles') }}</span></div>
+    <div class="metric-top"><span>Bénéfice net</span><span class="metric-icon">{{ icon('sparkles') }}</span></div>
     <strong data-countup="{{ resultat_net|int }}">{{ resultat_net|fcfa }}</strong>
-    <small>Encaissé : cash {{ encaisse.cash|fcfa }} · OM {{ encaisse.om|fcfa }}</small>
+    <small>{{ delta(comparaison.evolution.benefice_net, 'Par rapport à la période précédente') }} · bénéfice brut − dépenses − pertes</small>
   </article>
 </section>
 
@@ -57,7 +57,7 @@
     <div><small>Chiffre d’affaires</small><strong>{{ comparaison.actuel.chiffre|fcfa }}</strong> {{ delta(comparaison.evolution.chiffre) }}<small>avant : {{ comparaison.precedent.chiffre|fcfa }}</small></div>
     <div><small>Tickets</small><strong>{{ comparaison.actuel.tickets }}</strong> {{ delta(comparaison.evolution.tickets) }}<small>avant : {{ comparaison.precedent.tickets }}</small></div>
     <div><small>Panier moyen</small><strong>{{ comparaison.actuel.panier|fcfa }}</strong> {{ delta(comparaison.evolution.panier) }}<small>avant : {{ comparaison.precedent.panier|fcfa }}</small></div>
-    <div><small>Marge</small><strong>{{ comparaison.actuel.marge|fcfa }}</strong> {{ delta(comparaison.evolution.marge) }}<small>avant : {{ comparaison.precedent.marge|fcfa }}</small></div>
+    <div><small>Bénéfice net</small><strong>{{ comparaison.actuel.benefice_net|fcfa }}</strong> {{ delta(comparaison.evolution.benefice_net) }}<small>avant : {{ comparaison.precedent.benefice_net|fcfa }}</small></div>
     <div><small>Articles vendus</small><strong>{{ comparaison.actuel.articles|nombre }}</strong><small>avant : {{ comparaison.precedent.articles|nombre }}</small></div>
     <div><small>Payé en Mobile Money</small><strong>{{ paiements.part_om }} %</strong><small>cash {{ paiements.cash|fcfa }} · OM {{ paiements.om|fcfa }}</small></div>
     <div><small>Avoirs donnés</small><strong>{{ paiements.avoirs_crees|fcfa }}</strong><small>dont {{ paiements.avoirs_en_attente|fcfa }} pas encore repris</small></div>
@@ -68,7 +68,7 @@
   <div class="panel-head"><div class="panel-title"><span class="panel-icon">{{ icon('users') }}</span><div><h2>Performance des serveuses</h2><p>Chaque ticket compte pour la personne qui l’a servi. Appuie sur un nom pour sa fiche.</p></div></div></div>
   {% if serveuses %}
   <div class="table-wrap"><table class="data">
-    <thead><tr><th>#</th><th>Serveuse</th><th class="num">Ventes</th><th class="num">Part</th><th class="num">Tickets</th><th class="num">Panier</th><th class="num">Art./ticket</th><th class="num">Marge</th><th class="num">Par service</th><th class="num">Par heure</th><th class="num">Annulés</th><th>Vend le plus</th></tr></thead>
+    <thead><tr><th>#</th><th>Serveuse</th><th class="num">Ventes</th><th class="num">Part</th><th class="num">Tickets</th><th class="num">Panier</th><th class="num">Art./ticket</th><th class="num">Bénéfice</th><th class="num">Par service</th><th class="num">Par heure</th><th class="num">Annulés</th><th>Vend le plus</th></tr></thead>
     <tbody>
       {% for f in serveuses %}
         <tr>
@@ -146,11 +146,11 @@
 </div>
 <div class="grid-2">
   <section class="panel reveal">
-    <div class="panel-head"><div class="panel-title"><span class="panel-icon">{{ icon('box') }}</span><div><h2>Ventes par produit</h2><p>Quantités, montants et marge.</p></div></div></div>
+    <div class="panel-head"><div class="panel-title"><span class="panel-icon">{{ icon('box') }}</span><div><h2>Ventes par produit</h2><p>Quantités, ventes et bénéfice (ventes − prix d’achat).</p></div></div></div>
     <div class="bar-list">
       {% for nom, v in produits %}
         <div class="bar-item">
-          <div class="bar-item-top"><span>{{ nom }} <small>× {{ v.quantite }}</small></span><span>{{ v.montant|fcfa }} <small>· marge {{ (v.montant - v.cout)|fcfa }}</small></span></div>
+          <div class="bar-item-top"><span>{{ nom }} <small>× {{ v.quantite }}</small></span><span>{{ v.montant|fcfa }} <small>· bénéfice {{ (v.montant - v.cout)|fcfa }}</small></span></div>
           <div class="bar-track"><i style="width:{{ (v.montant * 100 / max_produit)|round|int }}%;--i:{{ loop.index0 % 10 }}"></i></div>
         </div>
       {% else %}<div class="empty-state">{{ icon('chart') }}<strong>Aucune vente sur la période</strong></div>{% endfor %}

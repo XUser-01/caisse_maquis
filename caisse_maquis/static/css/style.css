@@ -830,3 +830,9 @@ details.list-row summary::-webkit-details-marker { display: none; }
   .hours { height: 90px; gap: 2px; }
   .hours-axis span:nth-child(odd) { visibility: hidden; }
 }
+
+.cat-group > summary::after { content: ""; width: 8px; height: 8px; margin-left: 4px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg) translateY(-2px); transition: transform .2s; }
+.cat-group[open] > summary::after { transform: rotate(225deg) translateY(-2px); }
+/* Filet de sécurité : une icône sans taille prévue ne dépasse jamais la taille du texte */
+.page svg:not([width]) { max-width: 1.4em; max-height: 1.4em; }
+.page .chart svg, .page .metric-icon svg, .page .panel-icon svg, .page .empty-state svg, .page .cart-head svg, .page .cart-empty-icon svg, .page .notice-icon svg { max-width: none; max-height: none; }

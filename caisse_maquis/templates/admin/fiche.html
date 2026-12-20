@@ -7,7 +7,7 @@
 {% block content %}
 <div class="page-head reveal">
   <div>
-    <p class="eyebrow"><a href="{{ url_for('admin.equipe') }}" style="color:inherit">{{ icon('arrow-left') }} Équipe</a></p>
+    <p class="eyebrow"><a href="{{ url_for('admin.equipe') }}" style="color:inherit">← Équipe</a></p>
     <h1>{{ personne.nom }}</h1>
     <p class="intro">{{ 'Caissier' if personne.role == 'CAISSIER' else 'Serveuse' }} depuis le {{ personne.cree_le.strftime('%d/%m/%Y') }}{{ ' · compte désactivé' if not personne.actif }}. Période du {{ du.strftime('%d/%m') }} au {{ au.strftime('%d/%m/%Y') }}.</p>
   </div>
@@ -23,7 +23,7 @@
     <small>{{ perf.part }} % des ventes du maquis · rang {{ perf.rang }}</small>
   </article>
   <article class="metric is-green reveal">
-    <div class="metric-top"><span>Marge apportée</span><span class="metric-icon">{{ icon('coins') }}</span></div>
+    <div class="metric-top"><span>Bénéfice apporté</span><span class="metric-icon">{{ icon('coins') }}</span></div>
     <strong>{{ perf.marge|fcfa }}</strong>
     <small>{{ perf.tickets }} tickets · {{ perf.articles }} articles</small>
   </article>
