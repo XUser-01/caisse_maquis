@@ -174,7 +174,7 @@
       const sel = blocServeuse.querySelector("select");
       if (sel) sel.required = !ajout;
     }
-    if (libelleSubmit) libelleSubmit.textContent = ajout ? `Ajouter au ticket ${cible.selectedOptions[0].textContent.match(/n° \d+/)[0]}` : "Enregistrer le ticket";
+    if (libelleSubmit) libelleSubmit.textContent = ajout ? `Ajouter au ticket ${(cible.selectedOptions[0].textContent.match(/n° [\w-]+/) || ["n° ?"])[0]}` : "Enregistrer le ticket";
     form?.classList.toggle("halo", ajout);
     const titre = $("[data-cart-title]");
     if (titre) titre.textContent = ajout ? "Ajout au ticket" : "Nouveau ticket";
@@ -199,7 +199,8 @@
   const videTickets = $("[data-chip-empty]");
   const filtrer = (statut) => {
     let n = 0;
-    tickets.forEach((t, i) => {
+    // Relu à chaque fois : le mode hors ligne ajoute ses propres tickets.
+    $$("[data-ticket-grid] .ticket").forEach((t, i) => {
       const ok = statut === "*" || t.dataset.statut === statut;
       t.hidden = !ok;
       if (ok) { t.style.animation = reduitMouvement ? "none" : `monter .45s ${Math.min(n, 10) * 45}ms both var(--ease)`; n += 1; }

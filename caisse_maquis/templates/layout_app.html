@@ -44,4 +44,12 @@
 <main class="page {% block page_class %}{% endblock %}">
   {% block content %}{% endblock %}
 </main>
+{% if role_connecte == 'CAISSIER' %}
+<script type="application/json" id="hors-ligne-config">{{ {
+  "ping": url_for('synchro.ping'),
+  "synchroniser": url_for('synchro.synchroniser'),
+  "csrf": csrf_token()
+}|tojson }}</script>
+<script src="{{ url_for('static', filename='js/hors_ligne.js') }}" defer></script>
+{% endif %}
 {% endblock %}

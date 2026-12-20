@@ -92,16 +92,18 @@ def prochain_numero_ticket(annee_iso, semaine_iso):
     return (dernier or 0) + 1
 
 
-def enregistrer_ticket(session_id, serveuse_id, libelle, lignes, prix):
+def enregistrer_ticket(session_id, serveuse_id, libelle, lignes, prix, quand=None):
     """Crée le ticket et ses lignes. Si deux tickets prennent le même numéro
     au même instant (contrainte unique par semaine ISO), on recommence avec le
-    numéro suivant au lieu de planter."""
+    numéro suivant au lieu de planter. `quand` sert aux ventes faites hors
+    ligne : le ticket garde l'heure réelle de la vente."""
     for essai in range(ESSAIS_NUMERO_TICKET):
-        iso = maintenant().isocalendar()
+        moment = quand or maintenant()
+        iso = moment.isocalendar()
         commande = Commande(session_id=session_id, serveuse_id=serveuse_id,
                             annee_iso=iso.year, semaine_iso=iso.week,
                             numero_ticket=prochain_numero_ticket(iso.year, iso.week),
-                            libelle=libelle)
+                            libelle=libelle, heure_commande=moment)
         db.session.add(commande)
         try:
             db.session.flush()

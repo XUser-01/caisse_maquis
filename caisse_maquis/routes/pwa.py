@@ -3,7 +3,8 @@
 - /manifest.webmanifest : carte d'identité de l'application (nom, icônes, couleurs).
 - /sw.js : « service worker », un petit programme que le navigateur garde en
   arrière-plan. Il met les pages et les fichiers en cache et, sans réseau,
-  garde les opérations en file d'attente pour les envoyer plus tard.
+  garde un envoi coupé par le réseau ; js/hors_ligne.js le transforme en
+  opération synchronisée au retour du réseau (voir routes/synchro.py).
 - /hors-ligne : page affichée quand une page n'a encore jamais été visitée.
 """
 import hashlib
@@ -18,6 +19,7 @@ FICHIERS_HORS_LIGNE = (
     "css/style.css",
     "js/app.js",
     "js/caisse.js",
+    "js/hors_ligne.js",
     "fonts/dmsans-latin.woff2",
     "fonts/dmsans-latin-ext.woff2",
     "fonts/sora-latin.woff2",

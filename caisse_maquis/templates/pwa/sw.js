@@ -11,11 +11,13 @@ const DELAI_PAGE = 7000;
 
 /* ---------- Base locale (IndexedDB) partagée avec la page ---------- */
 const ouvrirBase = () => new Promise((ok, ko) => {
-  const req = indexedDB.open("vg-hors-ligne", 1);
+  // Même version et mêmes tables que js/hors_ligne.js.
+  const req = indexedDB.open("vg-hors-ligne", 2);
   req.onupgradeneeded = () => {
     const base = req.result;
     if (!base.objectStoreNames.contains("file")) base.createObjectStore("file", { keyPath: "id", autoIncrement: true });
     if (!base.objectStoreNames.contains("meta")) base.createObjectStore("meta");
+    if (!base.objectStoreNames.contains("operations")) base.createObjectStore("operations", { keyPath: "id" });
   };
   req.onsuccess = () => ok(req.result);
   req.onerror = () => ko(req.error);

@@ -782,3 +782,16 @@ table.data .num { text-align: right; }
 }
 
 details.list-row summary::-webkit-details-marker { display: none; }
+
+/* ---------- Mode hors ligne ---------- */
+.offline-banner {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  margin: 0 0 16px; padding: 10px 14px; border-radius: 14px;
+  background: var(--orange-soft); border: 1px solid var(--orange); font-size: .92rem;
+}
+.offline-banner[data-etat="hors-ligne"] { background: rgba(232, 65, 47, .12); border-color: var(--red); }
+.offline-banner [data-texte] { flex: 1; min-width: 12em; }
+.offline-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--orange); flex: none; }
+.offline-banner[data-etat="hors-ligne"] .offline-dot { background: var(--red); animation: pulse-offline 1.6s infinite; }
+@keyframes pulse-offline { 50% { opacity: .35; } }
+.ticket.is-offline { outline: 1px dashed var(--orange); outline-offset: -1px; }

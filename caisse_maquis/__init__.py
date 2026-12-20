@@ -96,8 +96,11 @@ def create_app(test_config=None):
         if not app.config["CSRF_ACTIF"] or request.method != "POST":
             return None
         attendu = session.get("_csrf")
-        recu = request.form.get("_csrf", "")
+        # Formulaires : champ caché _csrf. Envois du mode hors ligne : en-tête X-CSRF-Token.
+        recu = request.form.get("_csrf") or request.headers.get("X-CSRF-Token", "")
         if not attendu or not secrets.compare_digest(attendu, recu):
+            if request.path.startswith("/caisse/api/"):
+                return {"erreur": "csrf", "message": "Session expirée : rechargez la page caisse."}, 403
             flash("Le formulaire a expiré. Merci de recommencer l’opération.", "erreur")
             return redirect(request.referrer or url_for("auth.accueil"))
         return None
@@ -146,9 +149,11 @@ def create_app(test_config=None):
     from .routes.admin import admin_bp
     from .routes.caisse import caisse_bp
     from .routes.pwa import pwa_bp
+    from .routes.synchro import synchro_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(caisse_bp)
     app.register_blueprint(pwa_bp)
+    app.register_blueprint(synchro_bp)
     return app

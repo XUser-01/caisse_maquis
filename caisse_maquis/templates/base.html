@@ -8,6 +8,8 @@
     <script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ff9a3c'/%3E%3Cstop offset='1' stop-color='%23e8412f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='32' cy='32' r='30' fill='url(%23g)'/%3E%3Ctext x='32' y='43' font-family='Arial' font-weight='900' font-size='30' fill='white' text-anchor='middle'%3E{{ maquis.nom[:1] }}%3C/text%3E%3C/svg%3E">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="manifest" href="{{ url_for('pwa.manifeste') }}">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
   </head>
   <body class="{% block body_class %}{% endblock %}">
     <div class="ambiance" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -16,7 +18,7 @@
 
     {# Notifications (messages flash) #}
     <div class="toasts" aria-live="polite">
-      {% with messages = get_flashed_messages(with_categories=true) %}
+      <!--toasts-->{% with messages = get_flashed_messages(with_categories=true) %}
         {% for categorie, message in messages %}
           <div class="toast toast-{{ categorie }}" role="status" style="--duree: {{ '7s' if categorie == 'erreur' else '5s' }}">
             <span class="toast-icon">{{ icon('check-circle' if categorie == 'succes' else ('alert' if categorie == 'erreur' else 'info')) }}</span>
@@ -24,7 +26,7 @@
             <button type="button" class="toast-close" aria-label="Fermer">{{ icon('x') }}</button>
           </div>
         {% endfor %}
-      {% endwith %}
+      {% endwith %}<!--/toasts-->
     </div>
 
     {# Fenêtre de confirmation générique #}
@@ -43,6 +45,12 @@
     </div>
 
     <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+    <script>
+      /* Mode hors ligne : le service worker garde les pages et les fichiers de la caisse. */
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => navigator.serviceWorker.register("{{ url_for('pwa.service_worker') }}", { scope: "/" }).catch(() => {}));
+      }
+    </script>
     {% block scripts %}{% endblock %}
   </body>
 </html>
