@@ -1,33 +1,11 @@
 {% extends "layout_app.html" %}
-{% from "_ui.html" import icon, csrf, statut_ticket, pill_session with context %}
+{% from "_ui.html" import icon, csrf, statut_ticket, pill_session, bouteille, bouteilles_sprite with context %}
 {% set actif = 'caisse' %}
 {% block title %}Caisse{% endblock %}
 {% block sous_titre %}{{ session_caisse.caissier.nom }} · ouverte à {{ session_caisse.debut.strftime('%H:%M') }}{% endblock %}
 {% block content %}
-{% set max_stock = (produits|map(attribute='1')|max) if produits else 1 %}
 
-<section class="metrics">
-  <article class="metric metric-feature reveal" style="--i:0">
-    <div class="metric-top"><span>Cash théorique</span><span class="metric-icon">{{ icon('cash') }}</span></div>
-    <strong data-countup="{{ totaux.cash_theorique|int }}">{{ totaux.cash_theorique|fcfa }}</strong>
-    <small>Fond {{ session_caisse.montant_initial_cash|fcfa }} + ventes cash{% if totaux.avoirs_recuperes %} − avoirs {{ totaux.avoirs_recuperes|fcfa }}{% endif %}{% if totaux.depenses %} − dépenses {{ totaux.depenses|fcfa }}{% endif %}</small>
-  </article>
-  <article class="metric reveal" style="--i:1">
-    <div class="metric-top"><span>Mobile Money théorique</span><span class="metric-icon">{{ icon('phone') }}</span></div>
-    <strong data-countup="{{ totaux.om_theorique|int }}">{{ totaux.om_theorique|fcfa }}</strong>
-    <small>Départ {{ session_caisse.montant_initial_om|fcfa }} + ventes OM</small>
-  </article>
-  <article class="metric is-green reveal" style="--i:2">
-    <div class="metric-top"><span>Ventes encaissées</span><span class="metric-icon">{{ icon('trend') }}</span></div>
-    <strong data-countup="{{ ventes_session|int }}">{{ ventes_session|fcfa }}</strong>
-    <small>{{ nb_payes }} ticket{{ 's' if nb_payes > 1 }} payé{{ 's' if nb_payes > 1 }}</small>
-  </article>
-  <article class="metric is-gold reveal" style="--i:3">
-    <div class="metric-top"><span>En attente</span><span class="metric-icon">{{ icon('clock') }}</span></div>
-    <strong data-countup="{{ montant_en_attente|int }}">{{ montant_en_attente|fcfa }}</strong>
-    <small>{{ nb_en_attente }} ticket{{ 's' if nb_en_attente > 1 }} à encaisser</small>
-  </article>
-</section>
+{{ bouteilles_sprite() }}
 
 <nav class="tabs" role="tablist" data-tabs>
   <span class="tab-indicator" aria-hidden="true"></span>
@@ -57,17 +35,17 @@
       {% if produits %}
         <div class="product-grid" data-products>
           {% for produit, disponible in produits %}
-            <button type="button" class="product reveal {{ 'is-out' if disponible <= 0 }}" style="--i:{{ loop.index0 % 12 }}"
+            {% set bas = disponible <= seuil_stock_bas %}
+            <button type="button" class="product {{ 'is-out' if disponible <= 0 }}"
                     data-product data-id="{{ produit.id_produit }}" data-nom="{{ produit.nom }}" data-prix="{{ produit.prix_actuel|int }}"
-                    data-dispo="{{ disponible }}" data-name="{{ produit.nom|lower }}" data-cat="{{ produit.categorie or '' }}" {{ 'disabled' if disponible <= 0 }}>
-              <span class="product-qty" data-qty>0</span>
-              <span class="product-initial">{{ produit.nom[:1]|upper }}</span>
+                    data-dispo="{{ disponible }}" data-name="{{ produit.nom|lower }}" data-cat="{{ produit.categorie or '' }}" {{ 'disabled' if disponible <= 0 }}
+                    aria-label="{{ produit.nom }}, {{ produit.prix_actuel|fcfa }}">
               <span class="product-name">{{ produit.nom }}</span>
-              <span class="product-meta">
-                <span class="product-price">{{ produit.prix_actuel|fcfa }}</span>
-                <span class="product-stock {{ 'is-low' if disponible <= seuil_stock_bas }}">{% if disponible <= 0 %}Épuisé{% else %}{{ disponible }} dispo{% endif %}</span>
-              </span>
-              <span class="stock-bar"><i class="{{ 'is-low' if disponible <= seuil_stock_bas }}" style="width:{{ (disponible * 100 / (max_stock or 1))|round|int }}%"></i></span>
+              <span class="product-stock {{ 'is-low' if bas }}">{% if disponible <= 0 %}Épuisé{% else %}{{ disponible }} dispo{% endif %}</span>
+              <span class="product-price">{{ produit.prix_actuel|nombre }}<small>F</small></span>
+              {{ bouteille(produit.nom, produit.categorie) }}
+              <span class="product-add" aria-hidden="true">{{ icon('plus') }}</span>
+              <span class="product-qty" data-qty>0</span>
             </button>
           {% endfor %}
         </div>
@@ -126,11 +104,37 @@
       </div>
     </form>
   </div>
-  <button type="button" class="btn cart-fab" data-cart-open>{{ icon('cart') }} Panier <span class="cart-badge" data-cart-count>0</span> · <span data-cart-total>0 F</span></button>
+  <button type="button" class="cart-bar" data-cart-open>
+    <span class="cart-bar-sum"><small><span data-cart-count>0</span> article(s) · <u>Voir le ticket</u></small><b data-cart-total>0 F</b></span>
+    <span class="cart-bar-go">Ticket<span class="rond">{{ icon('arrow-right') }}</span></span>
+  </button>
 </section>
 
 {# -------------------------------------------------------------- TICKETS #}
 <section class="tab-panel" data-tab-panel="tickets">
+  <h2 class="titre-caisse">La caisse <span class="it">{{ 'de la nuit' if session_caisse.type_session == 'NUIT' else 'du jour' }}</span></h2>
+  <section class="metrics" aria-label="Argent de la session">
+    <article class="metric metric-feature reveal" style="--i:0">
+      <div class="metric-top"><span>Cash théorique</span><span class="metric-icon">{{ icon('cash') }}</span></div>
+      <strong data-countup="{{ totaux.cash_theorique|int }}">{{ totaux.cash_theorique|fcfa }}</strong>
+      <small>Fond {{ session_caisse.montant_initial_cash|fcfa }} + ventes cash{% if totaux.avoirs_recuperes %} − avoirs {{ totaux.avoirs_recuperes|fcfa }}{% endif %}{% if totaux.depenses %} − dépenses {{ totaux.depenses|fcfa }}{% endif %}</small>
+    </article>
+    <article class="metric reveal" style="--i:1">
+      <div class="metric-top"><span>Mobile Money théorique</span><span class="metric-icon">{{ icon('phone') }}</span></div>
+      <strong data-countup="{{ totaux.om_theorique|int }}">{{ totaux.om_theorique|fcfa }}</strong>
+      <small>Départ {{ session_caisse.montant_initial_om|fcfa }} + ventes OM</small>
+    </article>
+    <article class="metric is-green reveal" style="--i:2">
+      <div class="metric-top"><span>Ventes encaissées</span><span class="metric-icon">{{ icon('trend') }}</span></div>
+      <strong data-countup="{{ ventes_session|int }}">{{ ventes_session|fcfa }}</strong>
+      <small>{{ nb_payes }} ticket{{ 's' if nb_payes > 1 }} payé{{ 's' if nb_payes > 1 }}</small>
+    </article>
+    <article class="metric is-gold reveal" style="--i:3">
+      <div class="metric-top"><span>En attente</span><span class="metric-icon">{{ icon('clock') }}</span></div>
+      <strong data-countup="{{ montant_en_attente|int }}">{{ montant_en_attente|fcfa }}</strong>
+      <small>{{ nb_en_attente }} ticket{{ 's' if nb_en_attente > 1 }} à encaisser</small>
+    </article>
+  </section>
   <div class="toolbar">
     <div class="filter-chips" data-chips>
       <button type="button" class="chip is-active" data-chip="EN_ATTENTE">En attente <b>{{ nb_en_attente }}</b></button>
@@ -296,38 +300,47 @@
 </section>
 
 {# -------------------------------------------------- MODALE D'ENCAISSEMENT #}
-<div class="modal" id="pay-modal" hidden>
+<div class="modal modal-pay" id="pay-modal" hidden>
   <div class="modal-backdrop" data-close></div>
-  <form method="post" class="modal-card" role="dialog" aria-modal="true" aria-labelledby="pay-title" data-pay-form data-loading data-hors-ligne="paiement">
+  <form method="post" class="modal-card pay-card" role="dialog" aria-modal="true" aria-labelledby="pay-title" data-pay-form data-loading data-hors-ligne="paiement">
     {{ csrf() }}
-    <div class="modal-head">
-      <div class="panel-title"><span class="panel-icon is-green">{{ icon('wallet') }}</span><div><h2 id="pay-title">Encaisser le ticket n° <span data-pay-numero></span></h2><p class="hint">Cash, Mobile Money, ou les deux.</p></div></div>
-      <button type="button" class="modal-close" data-close aria-label="Fermer">{{ icon('x') }}</button>
+    <div class="pay-band">
+      <div class="pay-band-top">
+        <p class="lbl" id="pay-title"><i></i>Encaisser le ticket n° <span data-pay-numero></span></p>
+        <button type="button" class="modal-close" data-close aria-label="Fermer">{{ icon('x') }}</button>
+      </div>
+      <strong class="pay-big" data-pay-total>0 F</strong>
+      <p>Montant dû</p>
     </div>
-    <div class="pay-total"><span>Montant dû</span><strong data-pay-total>0 F</strong></div>
-    <div class="pay-grid">
-      <label><span>{{ icon('cash') }} Cash reçu</span><span class="champ-montant"><input name="cash" type="number" inputmode="numeric" min="0" step="1" value="0" data-pay-cash required></span></label>
-      <label><span>{{ icon('phone') }} Mobile Money</span><span class="champ-montant"><input name="mobile_money" type="number" inputmode="numeric" min="0" step="1" value="0" data-pay-om required></span></label>
+
+    <div class="pay-modes" role="tablist" aria-label="Mode de paiement">
+      <button type="button" role="tab" data-pay-mode="cash" aria-selected="true">Espèces</button>
+      <button type="button" role="tab" data-pay-mode="om" aria-selected="false">Mobile Money</button>
+      <button type="button" role="tab" data-pay-mode="mix" aria-selected="false">Les deux</button>
     </div>
-    <div class="quick-amounts">
-      <button type="button" class="is-accent" data-quick="exact">Montant exact</button>
-      <button type="button" data-quick="om">Tout en OM</button>
-      <button type="button" data-quick="500">+500</button>
-      <button type="button" data-quick="1000">+1 000</button>
-      <button type="button" data-quick="2000">+2 000</button>
-      <button type="button" data-quick="5000">+5 000</button>
-      <button type="button" data-quick="10000">+10 000</button>
-      <button type="button" data-quick="reset">Effacer</button>
+
+    <div class="pay-body">
+      <div data-pay-zone="cash">
+        <h3 class="qst">Combien le client <span class="it">vous donne ?</span></h3>
+        <div class="pay-sugg" data-pay-sugg></div>
+        <label class="pay-champ"><span>{{ icon('cash') }} Espèces reçues</span><span class="champ-montant"><input name="cash" type="number" inputmode="numeric" min="0" step="1" value="0" data-pay-cash required></span></label>
+      </div>
+      <div data-pay-zone="om">
+        <h3 class="qst" data-pay-om-titre>Reçu sur <span class="it">Mobile Money</span></h3>
+        <label class="pay-champ"><span>{{ icon('phone') }} Montant reçu (Orange Money, Moov…)</span><span class="champ-montant"><input name="mobile_money" type="number" inputmode="numeric" min="0" step="1" value="0" data-pay-om required></span></label>
+        <p class="hint">Vérifiez le SMS de confirmation avant de valider.</p>
+      </div>
+
+      <div class="pay-result" data-pay-result data-etat="manque"><span data-pay-label>Il manque</span><strong data-pay-diff>0 F</strong></div>
+      <div class="change-options" data-change hidden>
+        <label class="change-option"><input type="radio" name="monnaie_remise" value="on" checked data-change-rendue><span><b>Monnaie rendue</b><small>Prélevée sur les espèces reçues</small></span></label>
+        <label class="change-option"><input type="radio" name="monnaie_remise" value="off" data-change-avoir><span><b>Créer un avoir</b><small>Pas de monnaie (max {{ plafond_avoir|fcfa }})</small></span></label>
+      </div>
+      <label class="switch" style="margin-top:16px"><input type="checkbox" name="imprimer" value="1" data-print-pref><span class="switch-track"></span>Imprimer le reçu après l’encaissement</label>
     </div>
-    <div class="pay-result" data-pay-result data-etat="manque"><span data-pay-label>Reste à payer</span><strong data-pay-diff>0 F</strong></div>
-    <div class="change-options" data-change hidden>
-      <label class="change-option"><input type="radio" name="monnaie_remise" value="on" checked data-change-rendue><span><b>Monnaie rendue</b><small>Prélevée sur le cash reçu</small></span></label>
-      <label class="change-option"><input type="radio" name="monnaie_remise" value="off" data-change-avoir><span><b>Créer un avoir</b><small>Pas de monnaie (max {{ plafond_avoir|fcfa }})</small></span></label>
-    </div>
-    <label class="switch" style="margin-top:16px"><input type="checkbox" name="imprimer" value="1" data-print-pref><span class="switch-track"></span>Imprimer le reçu après l’encaissement</label>
-    <div class="modal-actions">
+    <div class="modal-actions pay-actions">
       <button type="button" class="btn btn-ghost" data-close>Annuler</button>
-      <button type="submit" class="btn btn-success btn-lg" data-pay-submit disabled>{{ icon('check-circle') }} Valider l’encaissement</button>
+      <button type="submit" class="btn btn-lg btn-go" data-pay-submit disabled>Valider<span class="rond">{{ icon('check') }}</span></button>
     </div>
   </form>
 </div>

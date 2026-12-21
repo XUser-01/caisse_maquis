@@ -45,6 +45,7 @@
     $$("[data-cart-total]").forEach((el) => { el.textContent = formatF(total); });
     $$("[data-cart-count]").forEach((el) => { el.textContent = articles; });
     $$("[data-cart-submit]").forEach((b) => { b.disabled = panier.size === 0; });
+    $$("[data-cart-open]").forEach((b) => b.classList.toggle("is-empty", panier.size === 0));
     tuiles.forEach((tuile, id) => {
       const l = panier.get(id);
       tuile.classList.toggle("in-cart", !!l);
@@ -245,17 +246,17 @@
       const om = Math.max(0, parseInt(champOm.value, 10) || 0);
       const diff = cash + om - total;
       if (diff < 0) {
-        resultat.dataset.etat = "manque"; libelle.textContent = "Reste à payer"; diffEl.textContent = formatF(-diff);
+        resultat.dataset.etat = "manque"; libelle.textContent = "Il manque"; diffEl.textContent = formatF(-diff);
         choix.hidden = true; valider.disabled = true;
         return;
       }
       if (diff === 0) {
-        resultat.dataset.etat = "exact"; libelle.textContent = "Montant exact ✓"; diffEl.textContent = formatF(0);
+        resultat.dataset.etat = "exact"; libelle.textContent = "Compte juste ✓"; diffEl.textContent = formatF(0);
         choix.hidden = true; valider.disabled = false;
         radioRendue.checked = true;
         return;
       }
-      resultat.dataset.etat = "monnaie"; libelle.textContent = "Monnaie à rendre"; diffEl.textContent = formatF(diff);
+      resultat.dataset.etat = "monnaie"; libelle.textContent = "À rendre au client"; diffEl.textContent = formatF(diff);
       choix.hidden = false;
       radioRendue.disabled = cash < diff;
       radioAvoir.disabled = diff > plafond;
@@ -264,7 +265,45 @@
       valider.disabled = (radioRendue.checked && radioRendue.disabled) || (radioAvoir.checked && radioAvoir.disabled) || (radioRendue.disabled && radioAvoir.disabled);
     };
 
-    [champCash, champOm].forEach((c) => c.addEventListener("input", calculer));
+    /* Modes : Espèces, Mobile Money ou les deux. Seuls les champs utiles restent visibles. */
+    const zones = $$("[data-pay-zone]", payForm);
+    const zoneSugg = $("[data-pay-sugg]", payForm);
+    const boutonsMode = $$("[data-pay-mode]", payForm);
+    let mode = "cash";
+    const suggestions = () => {
+      const out = [];
+      [500, 1000, 2000, 5000, 10000].forEach((pas) => {
+        const v = Math.ceil(total / pas) * pas;
+        if (v > total && !out.includes(v)) out.push(v);
+      });
+      return out.slice(0, 3);
+    };
+    const dessinerSugg = () => {
+      if (!zoneSugg) return;
+      const cash = parseInt(champCash.value, 10) || 0;
+      const montants = mode === "cash" ? [total, ...suggestions()] : [];
+      zoneSugg.innerHTML = montants.map((v, i) => `<button type="button" data-sugg="${v}" class="${cash === v ? "is-on" : ""}"><b>${formatF(v)}</b><small>${i === 0 ? "Compte juste" : `Rendre ${formatF(v - total)}`}</small></button>`).join("");
+    };
+    const choisirMode = (m) => {
+      mode = m;
+      boutonsMode.forEach((b) => { const on = b.dataset.payMode === m; b.classList.toggle("is-on", on); b.setAttribute("aria-selected", on); });
+      zones.forEach((z) => { z.hidden = !(m === "mix" || z.dataset.payZone === m); });
+      if (m === "cash") { champCash.value = total; champOm.value = 0; }
+      else if (m === "om") { champCash.value = 0; champOm.value = total; }
+      else { const c = Math.floor(total / 2 / 500) * 500; champCash.value = c; champOm.value = total - c; }
+      dessinerSugg();
+      calculer();
+    };
+    boutonsMode.forEach((b) => b.addEventListener("click", () => choisirMode(b.dataset.payMode)));
+    zoneSugg?.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-sugg]");
+      if (!b) return;
+      champCash.value = b.dataset.sugg;
+      dessinerSugg();
+      calculer();
+    });
+
+    [champCash, champOm].forEach((c) => c.addEventListener("input", () => { dessinerSugg(); calculer(); }));
     [radioRendue, radioAvoir].forEach((r) => r.addEventListener("change", calculer));
     $$("[data-quick]", payForm).forEach((b) => b.addEventListener("click", () => {
       const q = b.dataset.quick;
@@ -283,13 +322,10 @@
       payForm.action = bouton.dataset.action;
       $("[data-pay-numero]", payForm).textContent = bouton.dataset.numero;
       $("[data-pay-total]", payForm).textContent = formatF(total);
-      champCash.value = total;
-      champOm.value = 0;
       radioRendue.checked = true;
       valider.classList.remove("is-loading");
-      calculer();
+      choisirMode("cash");
       window.VG.ouvrirModale(modale);
-      setTimeout(() => { champCash.select(); }, 80);
     });
 
     // Un radio « off » ne doit pas envoyer monnaie_remise=on

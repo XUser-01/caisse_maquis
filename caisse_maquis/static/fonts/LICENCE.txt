@@ -1,0 +1,5 @@
+Polices embarquées, toutes sous licence SIL Open Font License 1.1 (https://openfontlicense.org) :
+- Bricolage Grotesque — Copyright 2022 The Bricolage Grotesque Project Authors (https://github.com/ateliertriay/bricolage)
+- Instrument Sans — Copyright 2022 The Instrument Sans Project Authors (https://github.com/Instrument/instrument-sans)
+- Instrument Serif — Copyright 2022 The Instrument Serif Project Authors (https://github.com/Instrument/instrument-serif)
+Fichiers tirés des paquets Fontsource (sous-ensembles latin et latin étendu).
